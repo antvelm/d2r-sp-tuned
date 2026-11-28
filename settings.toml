@@ -87,7 +87,8 @@ revive_cost_fraction = 0.2
 [base_mf]
 # Built-in Magic Find: every character finds items as if wearing this much MF,
 # so you can wear your strongest gear instead of MF gear. MF you do wear adds on top.
-# Diminishing returns as in the game: 300 -> uniques x2.4, sets x2.9, rares x3, magic x4.
+# Diminishing returns as in the game: 100 -> uniques x1.7, sets x1.8, rares x1.85, magic x2;
+#   300 -> uniques x2.4, sets x2.9, rares x3, magic x4.
 # Beyond ~500 uniques and sets barely improve. Runes, keys and gems don't use MF.
 enabled = true
-magic_find = 300
+magic_find = 100
