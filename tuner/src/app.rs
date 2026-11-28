@@ -131,6 +131,8 @@ pub struct TunerApp {
     status_cache: Option<(Instant, Status)>,
     allow_close: bool,
     nudge: Option<(&'static str, &'static str, f32, Instant)>,
+    /// D-pad focus is on the tab bar (Up from the first row) instead of the list.
+    bar_focus: bool,
 }
 
 #[derive(Clone)]
@@ -179,6 +181,7 @@ impl TunerApp {
             status_cache: None,
             allow_close: false,
             nudge: None,
+            bar_focus: false,
         };
         // Version check on start: is the built mod still current for the installed game?
         if app.settings.is_some() && app.status().game_ok {
@@ -337,6 +340,10 @@ impl TunerApp {
                         (None, true) => "Controller: none connected".into(),
                         (None, false) => "Controller support unavailable on this system".into(),
                     },
+                    DIM,
+                ));
+                r.push(Row::Info(
+                    format!("Last button: {}", self.input.last_button.as_deref().unwrap_or("none yet")),
                     DIM,
                 ));
             }
@@ -1033,7 +1040,31 @@ impl eframe::App for TunerApp {
                 continue;
             }
             let fi = self.focus[self.tab];
+            if self.bar_focus {
+                match a {
+                    Act::Left | Act::BigLeft | Act::PrevTab => {
+                        self.tab = (self.tab + TABS.len() - 1) % TABS.len();
+                        self.scroll_to_focus = true;
+                    }
+                    Act::Right | Act::BigRight | Act::NextTab => {
+                        self.tab = (self.tab + 1) % TABS.len();
+                        self.scroll_to_focus = true;
+                    }
+                    Act::Down | Act::Accept | Act::Back => {
+                        self.bar_focus = false;
+                        self.scroll_to_focus = true;
+                    }
+                    Act::Build => self.do_action(Action::SaveBuild, &ctx),
+                    Act::Fullscreen => self.do_action(Action::ToggleFullscreen, &ctx),
+                    _ => {}
+                }
+                rows = self.rows();
+                continue;
+            }
             match a {
+                Act::Up if fi == 0 => {
+                    self.bar_focus = true;
+                }
                 Act::Up => {
                     self.focus[self.tab] = if fi == 0 { nf - 1 } else { fi - 1 };
                     self.scroll_to_focus = true;
@@ -1080,7 +1111,7 @@ impl eframe::App for TunerApp {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("SPTuned Tuner").size(24.0).strong().color(ACCENT));
                     ui.add_space(16.0);
-                    keycap(ui, if self.input.last_was_pad { "LB" } else { "Q" }, "");
+                    keycap(ui, if self.input.last_was_pad { "LT" } else { "Q" }, "");
                     let pill = ui.painter().add(egui::Shape::Noop);
                     let mut sel_rect = None;
                     for (i, (_, name)) in TABS.iter().enumerate() {
@@ -1104,9 +1135,20 @@ impl eframe::App for TunerApp {
                         let l = ctx.animate_value_with_time(egui::Id::unique("tab_l"), r.left(), 0.1);
                         let rt = ctx.animate_value_with_time(egui::Id::unique("tab_r"), r.right(), 0.1);
                         let rr = egui::Rect::from_x_y_ranges(l..=rt, r.y_range());
-                        ui.painter().set(pill, egui::Shape::rect_filled(rr, 6.0, ACCENT));
+                        // tab bar has D-pad focus: white ring, fades in/out quickly
+                        let ring = ctx.animate_bool_with_time(egui::Id::unique("bar_focus"), self.bar_focus, 0.1);
+                        let mut shapes = vec![egui::Shape::rect_filled(rr, 6.0, ACCENT)];
+                        if ring > 0.0 {
+                            shapes.push(egui::Shape::rect_stroke(
+                                rr.expand(3.0),
+                                8.0,
+                                Stroke::new(2.0, Color32::WHITE.gamma_multiply(ring)),
+                                egui::StrokeKind::Outside,
+                            ));
+                        }
+                        ui.painter().set(pill, egui::Shape::Vec(shapes));
                     }
-                    keycap(ui, if self.input.last_was_pad { "RB" } else { "E" }, "");
+                    keycap(ui, if self.input.last_was_pad { "RT" } else { "E" }, "");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if self.settings.as_ref().is_some_and(|s| s.dirty()) {
                             ui.label(RichText::new("unsaved").color(WARN).size(18.0));
@@ -1121,7 +1163,11 @@ impl eframe::App for TunerApp {
 
         // ------------------------------------------------------- bottom bar
         let focus_row = focusables.get(self.focus[self.tab]).and_then(|&i| rows.get(i)).cloned();
-        let help = focus_row.as_ref().map(|r| self.help_for(r)).unwrap_or_default();
+        let help = if self.bar_focus {
+            "Tabs: left/right switches tab, Down or A goes back to the list. LT/RT switch tabs from anywhere.".to_string()
+        } else {
+            focus_row.as_ref().map(|r| self.help_for(r)).unwrap_or_default()
+        };
         egui::Panel::bottom("hints")
             .frame(egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(14, 8)))
             .show(ui, |ui| {
@@ -1166,7 +1212,11 @@ impl eframe::App for TunerApp {
                         keycap(ui, if pad { "Start" } else { "F5" }, "save & build");
                         keycap(ui, if pad { "B" } else { "Esc" }, "overview");
                         keycap(ui, if pad { "Y" } else { "R" }, "default");
-                        keycap(ui, if pad { "LT/RT" } else { "Shift+Arrows" }, "big step");
+                        if pad {
+                            keycap(ui, "LT/RT", "tabs");
+                        } else {
+                            keycap(ui, "Shift+Arrows", "big step");
+                        }
                         keycap(ui, if pad { "D-pad" } else { "Arrows" }, "change");
                         keycap(ui, if pad { "A" } else { "Enter" }, "select");
                     });
@@ -1177,7 +1227,7 @@ impl eframe::App for TunerApp {
         egui::CentralPanel::default_margins()
             .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(18, 12)))
             .show(ui, |ui| {
-                let focused_ri = focusables.get(self.focus[self.tab]).copied();
+                let focused_ri = if self.bar_focus { None } else { focusables.get(self.focus[self.tab]).copied() };
                 let mut clicked: Option<(usize, Click)> = None;
                 let is_build = self.tab() == Tab::Build;
                 let list_h = if is_build { (ui.available_height() * 0.5).max(200.0) } else { ui.available_height() };
@@ -1249,6 +1299,7 @@ impl eframe::App for TunerApp {
                 }
 
                 if let Some((ri, c)) = clicked {
+                    self.bar_focus = false;
                     if let Some(fi) = focusables.iter().position(|&x| x == ri) {
                         self.focus[self.tab] = fi;
                     }

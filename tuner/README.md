@@ -26,12 +26,12 @@ Every save keeps the previous `settings.toml` in `.tuner-backups/` (last 5). At 
 |---|---|---|
 | Move | D-pad / left stick | Arrows / W S |
 | Change value | D-pad left/right | Arrows / A D |
-| Big step | LT / RT | Shift + Arrows |
+| Big step | hold D-pad left/right | Shift + Arrows |
 | Toggle, select, edit text | A | Enter / Space |
 | Back to Overview, cancel edit | B | Esc |
 | Reset to default | Y | R |
 | Delete profile | X | Delete / X |
-| Switch tab | LB / RB | Q / E, Tab |
+| Switch tab | LT / RT (or LB / RB), or Up from the top row then left/right | Q / E, Tab |
 | Save & build | Start | F5 |
 | Fullscreen | | F11 |
 
