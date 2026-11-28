@@ -2141,6 +2141,7 @@ dependencies = [
  "eframe",
  "egui",
  "gilrs",
+ "libloading",
  "toml_edit",
 ]
 

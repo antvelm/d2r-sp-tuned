@@ -49,7 +49,9 @@ Text fields (game folder, profile name, extra uniques): press A, type, A to conf
 4. Steam → Games → **Add a Non-Steam Game to My Library** → Browse → `~/d2r-sp-tuned/bin/sptuned-tuner`. Optionally rename it to "SPTuned Tuner".
 5. Back in Game Mode, start it. Go to **Setup → Detect game folder** once, then press Start to build.
 
-The tuner finds the repo by looking in its own folder and the folders above it, so leave it in `bin/` (or start it with `--root /path/to/d2r-sp-tuned`). If Steam's controller layout for it isn't a gamepad layout, pick the "Gamepad" template in its controller settings.
+The tuner finds the repo by looking in its own folder and the folders above it, so leave it in `bin/` (or start it with `--root /path/to/d2r-sp-tuned`).
+
+**Controller on the Deck.** The tuner reads controllers through SDL2 (SteamOS ships it), the API Steam Input is made for, and also reads the Deck's own controller directly, so it works whatever layout Steam applies. For the cleanest setup, give it the Gamepad layout: while it runs, press the STEAM button → Controller settings → Current layout → Templates → Gamepad → Apply. Setup → Info shows which controllers the app sees and the last button pressed; `bin/sptuned-tuner --pad-test` prints the same from a terminal.
 
 ## Command line
 
@@ -57,6 +59,7 @@ The tuner finds the repo by looking in its own folder and the folders above it, 
 sptuned-tuner [--root <repo folder>] [--fullscreen | --windowed]     # the app
 sptuned-tuner --build | --dry-run | --check [--settings <file>]      # no window
 sptuned-tuner --parity [--python <python>]                           # dev check, needs Python
+sptuned-tuner --pad-test [seconds]                                   # which controllers it sees
 ```
 
 Fullscreen is the default under gamescope (Game Mode), windowed elsewhere. `--build` builds from `settings.toml` without opening a window (for scripts or SSH); `--check` exits 1 when a game patch made the mod stale.

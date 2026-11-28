@@ -5,6 +5,7 @@ mod app;
 mod build;
 mod input;
 mod runner;
+mod sdlpad;
 mod schema;
 mod settings;
 
@@ -13,6 +14,7 @@ use std::path::PathBuf;
 const USAGE: &str = "sptuned-tuner [--root <repo folder>] [--fullscreen | --windowed]
 sptuned-tuner --build | --dry-run | --check   [--root <repo folder>] [--settings <file>]
 sptuned-tuner --parity [--python <python>]   [--root <repo folder>]
+sptuned-tuner --pad-test [seconds]
 
 Edits settings.toml of d2r-sp-tuned and builds the mod (no Python needed).
 Works with a gamepad, keyboard, mouse or touch. Fullscreen by default on the
@@ -22,7 +24,8 @@ Steam Deck (gamescope), windowed elsewhere (F11 toggles).
   --dry-run   show what the build would change, write nothing
   --check     is the built mod current for the installed game? (exit 1 if not)
   --parity    build with this app and with `python build.py` for several
-              settings variants and compare every output file (dev check)";
+              settings variants and compare every output file (dev check)
+  --pad-test  list controllers the app can see and print button presses";
 
 #[derive(PartialEq)]
 enum Mode {
@@ -51,6 +54,12 @@ fn main() {
             "--dry-run" => mode = Mode::DryRun,
             "--check" => mode = Mode::Check,
             "--parity" => mode = Mode::Parity,
+            "--pad-test" => {
+                attach_console();
+                let secs = args.next().and_then(|s| s.parse().ok()).unwrap_or(15);
+                input::Input::new(false).pad_test(secs);
+                return;
+            }
             "-h" | "--help" => {
                 attach_console();
                 println!("{USAGE}");
@@ -69,10 +78,11 @@ fn main() {
     }
 
     // Steam Deck game mode runs everything under gamescope.
-    let on_deck = ["SteamDeck", "GAMESCOPE_WAYLAND_DISPLAY", "SteamGamepadUI"]
+    let gamescope = ["SteamDeck", "GAMESCOPE_WAYLAND_DISPLAY", "SteamGamepadUI"]
         .iter()
         .any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty() && x != "0"));
-    let fullscreen = fullscreen.unwrap_or(on_deck);
+    let fullscreen = fullscreen.unwrap_or(gamescope);
+    let deck = gamescope || is_steam_deck();
     let viewport = egui::ViewportBuilder::default()
         .with_title("SPTuned Tuner")
         .with_app_id("sptuned-tuner")
@@ -83,7 +93,7 @@ fn main() {
     let res = eframe::run_native(
         "SPTuned Tuner",
         options,
-        Box::new(move |cc| Ok(Box::new(app::TunerApp::new(cc, app::Options { root, fullscreen })))),
+        Box::new(move |cc| Ok(Box::new(app::TunerApp::new(cc, app::Options { root, fullscreen, deck })))),
     );
     if let Err(e) = res {
         attach_console();
@@ -139,3 +149,8 @@ fn attach_console() {
 
 #[cfg(not(windows))]
 fn attach_console() {}
+
+/// Steam Deck hardware (also true in Desktop Mode).
+fn is_steam_deck() -> bool {
+    std::fs::read_to_string("/sys/devices/virtual/dmi/id/board_vendor").is_ok_and(|v| v.trim() == "Valve")
+}

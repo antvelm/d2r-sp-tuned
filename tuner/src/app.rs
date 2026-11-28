@@ -105,6 +105,8 @@ enum Click {
 pub struct Options {
     pub root: Option<PathBuf>,
     pub fullscreen: bool,
+    /// Running on a Steam Deck / under gamescope.
+    pub deck: bool,
 }
 
 pub struct TunerApp {
@@ -162,7 +164,7 @@ impl TunerApp {
             settings,
             load_error,
             chase,
-            input: Input::new(),
+            input: Input::new(opts.deck),
             runner: Runner::new(),
             tab: 0,
             focus: [0; 8],
@@ -243,6 +245,12 @@ impl TunerApp {
                 }
                 if !st.tables_ok {
                     r.push(Row::Info("Vanilla tables missing (reference/). Extract them with tools/casc_extract.py, or copy the reference/ folder from your PC.".into(), BAD));
+                }
+                if self.input.deck && self.input.pad_name.is_none() {
+                    r.push(Row::Info(
+                        "No gamepad seen: Steam is sending keyboard keys for this app, so LT/RT can't switch tabs. Fix: press the STEAM button → Controller settings → Current layout → Templates → Gamepad → Apply. Until then: Up from the first row reaches the tabs.".into(),
+                        WARN,
+                    ));
                 }
                 for (ok, line) in &self.version_lines {
                     r.push(Row::Info(line.clone(), if *ok { GOOD } else { WARN }));
@@ -335,7 +343,7 @@ impl TunerApp {
                 r.push(Row::Info(format!("Repo: {}", self.root.display()), DIM));
                 r.push(Row::Info("Build: built into the app, no Python needed".into(), DIM));
                 r.push(Row::Info(
-                    match (&self.input.pad_name, self.input.has_gamepad_support()) {
+                    match (&self.input.pad_name.clone(), self.input.has_gamepad_support()) {
                         (Some(n), _) => format!("Controller: {n}"),
                         (None, true) => "Controller: none connected".into(),
                         (None, false) => "Controller support unavailable on this system".into(),
@@ -346,6 +354,9 @@ impl TunerApp {
                     format!("Last button: {}", self.input.last_button.as_deref().unwrap_or("none yet")),
                     DIM,
                 ));
+                for b in self.input.backends.clone() {
+                    r.push(Row::Info(format!("Input {b}"), DIM));
+                }
             }
         }
         r
