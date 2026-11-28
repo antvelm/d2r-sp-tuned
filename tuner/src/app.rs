@@ -72,6 +72,7 @@ enum JobKind {
 
 #[derive(Clone)]
 enum Row {
+    UiScale,
     Header(String),
     Info(String, Color32),
     Field(&'static Field),
@@ -135,6 +136,9 @@ pub struct TunerApp {
     nudge: Option<(&'static str, &'static str, f32, Instant)>,
     /// D-pad focus is on the tab bar (Up from the first row) instead of the list.
     bar_focus: bool,
+    /// UI size in percent (Setup tab), saved in .tuner-ui next to settings.toml.
+    ui_scale: i64,
+    deck: bool,
 }
 
 #[derive(Clone)]
@@ -158,6 +162,7 @@ impl TunerApp {
         };
         let chase = schema::chase_uniques();
         let profiles = settings::list_profiles(&root);
+        let root_for_scale = root.clone();
         let n = profiles.len();
         let mut app = Self {
             root,
@@ -184,6 +189,8 @@ impl TunerApp {
             allow_close: false,
             nudge: None,
             bar_focus: false,
+            ui_scale: load_ui_scale(&root_for_scale),
+            deck: opts.deck,
         };
         // Version check on start: is the built mod still current for the installed game?
         if app.settings.is_some() && app.status().game_ok {
@@ -334,6 +341,7 @@ impl TunerApp {
                         r.push(Row::act(Action::UseGameDir(p.clone()), format!("Use {}", p.display()), "Set this as the game folder."));
                     }
                 }
+                r.push(Row::UiScale);
                 r.push(Row::act(
                     Action::ToggleFullscreen,
                     if self.fullscreen { "Windowed mode" } else { "Fullscreen" },
@@ -708,6 +716,21 @@ impl TunerApp {
                     self.begin_edit(EditTarget::ProfileName);
                 }
             }
+            Row::UiScale => {
+                let step = match a {
+                    Act::Left => -10,
+                    Act::Right => 10,
+                    Act::BigLeft => -20,
+                    Act::BigRight => 20,
+                    Act::Reset => 100 - self.ui_scale,
+                    _ => 0,
+                };
+                if step != 0 {
+                    self.ui_scale = (self.ui_scale + step).clamp(60, 250);
+                    self.nudge = Some(("", "ui_scale", step.signum() as f32, Instant::now()));
+                    save_ui_scale(&self.root, self.ui_scale);
+                }
+            }
             Row::Action { action, .. } => match a {
                 Act::Accept => self.do_action(action.clone(), ctx),
                 Act::Delete => {
@@ -781,6 +804,11 @@ impl TunerApp {
             }
             Row::Exclude(_) => "IN: this unique gets the extra roll. A toggles it (written to uniques.exclude).".into(),
             Row::ProfileName => "Name for Save current as profile. A to edit (Steam+X opens the keyboard on the Deck).".into(),
+            Row::UiScale => if self.deck {
+                "Size of everything on screen. 100% fills the Deck's 1280x800 screen; on a TV it scales up to match. Saved for next time.".into()
+            } else {
+                "Size of everything on screen (100% = system scale). Saved for next time.".into()
+            },
             Row::Action { help, .. } => help.clone(),
             _ => String::new(),
         }
@@ -845,6 +873,12 @@ impl TunerApp {
                 let t = ctx.animate_bool_with_time(egui::Id::unique((n.as_str(), "ex")), !ex, 0.1);
                 draw_switch(&p, right, t);
             }
+            Row::UiScale => {
+                p.text(left, Align2::LEFT_CENTER, "UI size", font.clone(), label_col);
+                numeric = true;
+                let nudge = self.nudge_offset("", "ui_scale");
+                draw_value(&p, right, &format!("{}%", self.ui_scale), TEXT, focused, nudge);
+            }
             Row::ProfileName => {
                 p.text(left, Align2::LEFT_CENTER, "Profile name", font.clone(), label_col);
                 if self.editing == Some(EditTarget::ProfileName) {
@@ -896,6 +930,43 @@ impl TunerApp {
             self.edit_started = false;
         }
     }
+}
+
+/// Base size: the system's scale, except on the Deck, where Game Mode reports a
+/// scale from the small panel's DPI (~2x). There the UI is fitted to the screen's
+/// pixels instead: 1280x800 is 100%, a 1080p TV ~135%.
+impl TunerApp {
+    fn apply_scale(&self, ctx: &egui::Context) {
+        let (native, phys) = ctx.input(|i| {
+            let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
+            let r = i.viewport_rect();
+            (native, r.size() * i.pixels_per_point())
+        });
+        let base = if self.deck {
+            (phys.x / 1280.0).min(phys.y / 800.0).clamp(0.75, 3.0)
+        } else {
+            native
+        };
+        let zoom = base * self.ui_scale as f32 / 100.0 / native;
+        if (ctx.zoom_factor() - zoom).abs() > 0.005 {
+            ctx.set_zoom_factor(zoom);
+        }
+    }
+}
+
+const UI_FILE: &str = ".tuner-ui";
+
+fn load_ui_scale(root: &Path) -> i64 {
+    std::fs::read_to_string(root.join(UI_FILE))
+        .ok()
+        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("ui_scale=").and_then(|v| v.trim().parse().ok())))
+        .unwrap_or(100i64)
+        .clamp(60, 250)
+}
+
+fn save_ui_scale(root: &Path, v: i64) {
+    let _ = std::fs::write(root.join(UI_FILE), format!("ui_scale={v}
+"));
 }
 
 fn on_off(b: bool) -> &'static str {
@@ -976,6 +1047,8 @@ fn keycap(ui: &mut egui::Ui, key: &str, label: &str) {
 fn setup_style(ctx: &egui::Context) {
     use egui::TextStyle::*;
     ctx.set_visuals(egui::Visuals::dark());
+    // UI size is managed by the app (Setup → UI size), so egui's own Ctrl+/- zoom stays off.
+    ctx.options_mut(|o| o.zoom_with_keyboard = false);
     ctx.all_styles_mut(|style| {
         style.text_styles = [
             (Heading, FontId::proportional(28.0)),
@@ -997,6 +1070,7 @@ impl eframe::App for TunerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         ctx.request_repaint_after(Duration::from_millis(if ctx.input(|i| i.focused) { 16 } else { 250 }));
+        self.apply_scale(&ctx);
 
         // Closing with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested())

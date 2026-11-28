@@ -6,3 +6,4 @@ mods/
 !.claude/skills/
 tuner/target/
 .tuner-backups/
+.tuner-ui
