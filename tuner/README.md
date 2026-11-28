@@ -1,6 +1,6 @@
 # SPTuned Tuner
 
-A controller-friendly settings app for SPTuned. It edits `settings.toml` (comments and layout are kept), switches presets, saves your own profiles and runs `build.py`, all with a gamepad, keyboard, mouse or touch.
+A controller-friendly settings app for SPTuned. It edits `settings.toml` (comments and layout are kept), switches presets, saves your own profiles and builds the mod, all with a gamepad, keyboard, mouse or touch. **No Python needed**: the build is built into the app (a Rust port of `build.py` that writes byte-for-byte the same files).
 
 - **Steam Deck**: native Linux app, fullscreen in Game Mode, driven by the Deck's controls.
 - **Windows**: `sptuned-tuner.exe`, windowed (F11 or Setup → Fullscreen toggles), or start it with `--fullscreen`.
@@ -15,10 +15,10 @@ Ready-built in the repo: [`bin/sptuned-tuner`](../bin/) (Linux / Steam Deck) and
 | Runes / Loot / Uniques / Bosses · Mercs · MF | Every setting. Changing a "custom only" value switches that part to `custom`, starting from the preset's numbers. |
 | Uniques | Toggle each of the 63 chase uniques in or out (writes `uniques.exclude`). |
 | Presets | One press sets the whole mod: SP (recommended), Mild, Generous, QoL only, Mod off. Save your current setup as a named profile (`profiles/<name>.toml`), load or delete it later. Profiles hold the parts only, not the game folder, so they work on PC and Deck alike. |
-| Build | Save & build, dry run, version check, save only, revert, undo last save. Shows the build output. |
-| Setup | Game folder (Detect finds D2R in Proton prefixes and on SD cards), mod name, save folder. |
+| Build | Save & build, dry run, version check, open mod folder, save only, revert, undo last save. Shows the build output. |
+| Setup | Game folder (Detect finds D2R in ~/Documents, ~/Games, Proton prefixes and on SD cards), mod name, save folder. |
 
-Every save keeps the previous `settings.toml` in `.tuner-backups/` (last 5). At start it runs `build.py --check` and warns if a game patch made the mod stale.
+Every save keeps the previous `settings.toml` in `.tuner-backups/` (last 5). At start it checks the game version and warns if a game patch made the mod stale.
 
 ## Controls
 
@@ -39,8 +39,6 @@ Text fields (game folder, profile name, extra uniques): press A, type, A to conf
 
 ## Steam Deck setup
 
-Needs Python 3.11+ (SteamOS ships `python3`; check with `python3 --version` in Konsole).
-
 1. Switch to Desktop Mode and open Konsole.
 2. Get the repo (the tuner comes with it, in `bin/`):
    ```sh
@@ -56,10 +54,16 @@ The tuner finds the repo by looking in its own folder and the folders above it, 
 ## Command line
 
 ```
-sptuned-tuner [--root <repo folder>] [--python <python>] [--fullscreen | --windowed]
+sptuned-tuner [--root <repo folder>] [--fullscreen | --windowed]     # the app
+sptuned-tuner --build | --dry-run | --check [--settings <file>]      # no window
+sptuned-tuner --parity [--python <python>]                           # dev check, needs Python
 ```
 
-Fullscreen is the default under gamescope (Game Mode), windowed elsewhere.
+Fullscreen is the default under gamescope (Game Mode), windowed elsewhere. `--build` builds from `settings.toml` without opening a window (for scripts or SSH); `--check` exits 1 when a game patch made the mod stale.
+
+## Same output as build.py
+
+`tuner/src/build/` is a port of `build.py` and `tools/` (runes, loot, uniques, bosses, mercs, base MF). `build.py` stays the reference: the docs pages and analysis tools use it. `sptuned-tuner --parity` builds the mod both ways for 8 settings variants (current settings, every preset, all-custom values, table-mode MF, Mod off) and compares every output file byte for byte. Run it after any change to the drop logic, on either side.
 
 ## Building
 

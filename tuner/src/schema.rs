@@ -191,27 +191,7 @@ pub const BUILTIN_PROFILES: &[BuiltinProfile] = &[
     },
 ];
 
-/// Display names of the chase uniques, read from CHASE in tools/uniques.py.
-pub fn chase_uniques(root: &std::path::Path) -> Vec<String> {
-    let Ok(src) = std::fs::read_to_string(root.join("tools").join("uniques.py")) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    let mut inside = false;
-    for line in src.lines() {
-        let t = line.trim();
-        if !inside {
-            inside = t.starts_with("CHASE = {");
-            continue;
-        }
-        if t.starts_with('}') {
-            break;
-        }
-        if let Some(rest) = t.strip_prefix('"') {
-            if let Some(end) = rest.find("\":") {
-                out.push(rest[..end].to_string());
-            }
-        }
-    }
-    out
+/// Display names of the chase uniques (CHASE in tools/uniques.py, built into the app).
+pub fn chase_uniques() -> Vec<String> {
+    crate::build::uniques::CHASE.iter().map(|(n, _)| n.to_string()).collect()
 }

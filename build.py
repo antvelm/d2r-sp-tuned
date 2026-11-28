@@ -226,6 +226,7 @@ def main():
     dvb = os.path.join(ROOT, "reference", "data", "global", "dataversionbuild.txt")
     if os.path.exists(dvb):
         dest = os.path.join(mpq, "data", "global", "dataversionbuild.txt")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)   # missing when every part is off
         with open(dvb, "rb") as fi, open(dest, "wb") as fo:
             fo.write(fi.read())
     else:

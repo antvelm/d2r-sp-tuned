@@ -60,6 +60,14 @@ enum Action {
     IncludeAll,
     ExcludeAll,
     ToggleFullscreen,
+    OpenModFolder,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum JobKind {
+    Build,
+    DryRun,
+    Check,
 }
 
 #[derive(Clone)]
@@ -96,7 +104,6 @@ enum Click {
 
 pub struct Options {
     pub root: Option<PathBuf>,
-    pub python: Option<String>,
     pub fullscreen: bool,
 }
 
@@ -145,7 +152,7 @@ impl TunerApp {
                 )),
             ),
         };
-        let chase = schema::chase_uniques(&root);
+        let chase = schema::chase_uniques();
         let profiles = settings::list_profiles(&root);
         let n = profiles.len();
         let mut app = Self {
@@ -154,7 +161,7 @@ impl TunerApp {
             load_error,
             chase,
             input: Input::new(),
-            runner: Runner::new(opts.python),
+            runner: Runner::new(),
             tab: 0,
             focus: [0; 8],
             scroll_to_focus: true,
@@ -175,7 +182,8 @@ impl TunerApp {
         };
         // Version check on start: is the built mod still current for the installed game?
         if app.settings.is_some() && app.status().game_ok {
-            app.runner.start(&app.root, &["--check"], "Version check", cc.egui_ctx.clone());
+            let job = app.job(JobKind::Check);
+            app.runner.start("Version check", cc.egui_ctx.clone(), job);
             app.pending_version_check = true;
         }
         app
@@ -256,7 +264,7 @@ impl TunerApp {
                 let inn = self.chase.iter().filter(|n| !excluded.contains(n)).count();
                 r.push(Row::Header(format!("Chase list: {inn} of {} in", self.chase.len())));
                 if self.chase.is_empty() {
-                    r.push(Row::Info("Couldn't read CHASE from tools/uniques.py.".into(), WARN));
+                    
                 }
                 r.push(Row::act(Action::IncludeAll, "Include all", "Clear the exclude list: every chase unique gets its extra roll."));
                 r.push(Row::act(Action::ExcludeAll, "Exclude all", "Exclude every chase unique (only Extra uniques stay)."));
@@ -288,9 +296,10 @@ impl TunerApp {
                 }
             }
             Tab::Build => {
-                r.push(Row::act(Action::SaveBuild, "Save & build mod", "Write settings.toml and run build.py."));
+                r.push(Row::act(Action::SaveBuild, "Save & build mod", "Write settings.toml and build the mod into the game folder."));
                 r.push(Row::act(Action::DryRun, "Dry run", "Save, then show what the build would change without writing the mod."));
-                r.push(Row::act(Action::Check, "Check game version", "Is the built mod still current for the installed game? (build.py --check)"));
+                r.push(Row::act(Action::Check, "Check game version", "Is the built mod still current for the installed game?"));
+                r.push(Row::act(Action::OpenModFolder, "Open mod folder", "Show the built mod folder in the file manager (Desktop Mode on the Deck)."));
                 r.push(Row::act(Action::Save, "Save only", "Write settings.toml without building."));
                 r.push(Row::act(Action::Revert, "Revert unsaved changes", "Reload settings.toml from disk."));
                 let n = s.backup_count();
@@ -321,13 +330,7 @@ impl TunerApp {
                 ));
                 r.push(Row::Header("Info".into()));
                 r.push(Row::Info(format!("Repo: {}", self.root.display()), DIM));
-                r.push(Row::Info(
-                    format!(
-                        "Python: {}",
-                        self.runner.python_label().unwrap_or_else(|| "found on first build".into())
-                    ),
-                    DIM,
-                ));
+                r.push(Row::Info("Build: built into the app, no Python needed".into(), DIM));
                 r.push(Row::Info(
                     match (&self.input.pad_name, self.input.has_gamepad_support()) {
                         (Some(n), _) => format!("Controller: {n}"),
@@ -467,7 +470,31 @@ impl TunerApp {
         }
     }
 
-    fn run_build(&mut self, ctx: &egui::Context, args: &[&str], what: &str) {
+    /// A background build job on the saved settings.toml.
+    fn job(&self, kind: JobKind) -> runner::Job {
+        let root = self.root.clone();
+        let settings = root.join("settings.toml");
+        Box::new(move |log: &mut dyn FnMut(&str)| {
+            let res = match kind {
+                JobKind::Build | JobKind::DryRun => {
+                    let opts = crate::build::Opts { dry_run: kind == JobKind::DryRun, no_check: false };
+                    crate::build::run(&root, &settings, opts, log).map(|_| 0)
+                }
+                JobKind::Check => crate::build::check(&root, &settings).map(|(ok, lines)| {
+                    for l in &lines {
+                        log(l);
+                    }
+                    if ok { 0 } else { 1 }
+                }),
+            };
+            res.unwrap_or_else(|e| {
+                log(&format!("ERROR: {e}"));
+                1
+            })
+        })
+    }
+
+    fn run_build(&mut self, ctx: &egui::Context, kind: JobKind, what: &str) {
         if self.runner.busy() {
             self.toast("A build is already running", WARN);
             return;
@@ -475,7 +502,8 @@ impl TunerApp {
         if !self.save() {
             return;
         }
-        self.runner.start(&self.root, args, what, ctx.clone());
+        let job = self.job(kind);
+        self.runner.start(what, ctx.clone(), job);
         self.goto_tab(Tab::Build);
     }
 
@@ -488,11 +516,24 @@ impl TunerApp {
 
     fn do_action(&mut self, a: Action, ctx: &egui::Context) {
         match a.clone() {
-            Action::SaveBuild => self.run_build(ctx, &[], "Build"),
-            Action::DryRun => self.run_build(ctx, &["--dry-run"], "Dry run"),
+            Action::SaveBuild => self.run_build(ctx, JobKind::Build, "Build"),
+            Action::DryRun => self.run_build(ctx, JobKind::DryRun, "Dry run"),
             Action::Check => {
-                if self.runner.start(&self.root, &["--check"], "Version check", ctx.clone()) {
+                let job = self.job(JobKind::Check);
+                if self.runner.start("Version check", ctx.clone(), job) {
                     self.pending_version_check = true;
+                }
+            }
+            Action::OpenModFolder => {
+                let dir = crate::build::mod_dir(&self.root.join("settings.toml"));
+                match dir {
+                    Some(d) if d.is_dir() => {
+                        if let Err(e) = runner::open_folder(&d) {
+                            self.toast(e, BAD);
+                        }
+                    }
+                    Some(d) => self.toast(format!("No mod built yet in {}", d.display()), WARN),
+                    None => self.toast("Set the game folder first", WARN),
                 }
             }
             Action::Save => {
@@ -1111,9 +1152,6 @@ impl eframe::App for TunerApp {
                                     .color(if ok { GOOD } else { BAD }),
                             );
                         }
-                        State::Failed(e) => {
-                            ui.label(RichText::new(format!("Failed: {e}")).size(17.0).color(BAD));
-                        }
                         _ => {}
                     }
                 });
@@ -1197,7 +1235,7 @@ impl eframe::App for TunerApp {
                                 for l in lines {
                                     let col = if l.contains("WARNING") || l.contains("!!!") || l.starts_with("OLD") {
                                         WARN
-                                    } else if l.contains("Error") || l.contains("Traceback") || l.starts_with("can't") {
+                                    } else if l.starts_with("ERROR") || l.contains("Error") || l.starts_with("can't") {
                                         BAD
                                     } else if l.starts_with("mod written") || l.starts_with("OK") {
                                         GOOD
