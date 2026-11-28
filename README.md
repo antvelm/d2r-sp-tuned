@@ -9,7 +9,7 @@
 | **Uniques** | 63 commonly used uniques (Bartuc's, Titan's Revenge, Arreat's Face and the other level-42 class uniques, Shako, War Traveler, Griffon's, Windforce...) ~every 22 h of Hell farming each instead of 230-8,000 h. | on, `sp` preset |
 | **Bosses** | Duriel, Mephisto, Diablo and Baal drop as on the first (quest) kill every time. | on |
 | **Mercs** | Reviving a mercenary costs one fifth of vanilla. | on, `0.2` |
-| **Base MF** | Every character finds items as if wearing 100% Magic Find, so you wear your strongest gear instead of MF gear. | on, `100` |
+| **Base MF** | Every character gets +100% Magic Find on top of what they wear, so you wear your strongest gear instead of MF gear. | on, `100`, additive |
 
 **All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot and Uniques pages. Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
 
@@ -22,27 +22,36 @@
 ## Quick start
 
 Requirements: Python 3.11+ and a built [CascLib](https://github.com/ladislav-zezula/CascLib):
-- Windows: `CascLib.dll` (CMake + Visual Studio: `cmake -S . -B build -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 && cmake --build build --config Release`).
+- Windows: `CascLib.dll`. CascLib publishes source only, so build it once:
+  ```powershell
+  winget install -e --id Kitware.CMake
+  winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+  git clone --depth 1 https://github.com/ladislav-zezula/CascLib.git
+  cd CascLib
+  & "C:\Program Files\CMake\bin\cmake.exe" -S . -B build -A x64 '-DCMAKE_POLICY_VERSION_MINIMUM=3.5'
+  & "C:\Program Files\CMake\bin\cmake.exe" --build build --config Release
+  ```
+  The DLL lands in `build\Release\CascLib.dll`. In PowerShell keep the `-D...=3.5` option in quotes, or it gets split.
 - Linux / Steam Deck: `libcasc.so` (`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 && cmake --build build -j`). On SteamOS, build inside a distrobox, since the system has no compiler. Pass the `.so` as `--dll`, and point `game_dir` at the D2R folder inside the Proton prefix.
 
 ```powershell
 # 1. Extract the vanilla data tables from your own install (read-only)
-python tools/casc_extract.py --game "H:/Diablo II Resurrected" --dll path/to/CascLib.dll --filter "excel/" --out reference
+python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --out reference
 
-# 2. Edit settings.toml (game_dir, which parts are on, presets)
+# 2. Edit settings.toml (game_dir = your install, which parts are on, presets)
 
 # 3. Build the mod into <game_dir>/mods/SPTuned
 python build.py
 ```
 
-Then in the Battle.net launcher: Diablo II: Resurrected → Game Settings → Additional command line arguments: `-mod SPTuned -txt`. Mods work offline only, so Battle.net characters are never affected. With `savepath = "../"` your normal offline characters show up in the mod.
+Then in the Battle.net launcher: Diablo II: Resurrected → ⚙ → Game Settings → Additional command line arguments: `-mod SPTuned -txt`. (This is stored as `AdditionalLaunchArguments` under `Games.osi` in `%APPDATA%\Battle.net\Battle.net.config`; edit that file only with Battle.net fully exited, or it gets overwritten.) Mods work offline only, so Battle.net characters are never affected. With `savepath = "../"` your normal offline characters show up in the mod.
 
 `python build.py --dry-run` shows what would change without writing anything. The build always starts from vanilla, so it's safe to re-run after any settings change. A part you switch off has its files removed from the mod folder, so the game uses vanilla for it.
 
 **After a game patch.** The mod ships full copies of the tables it changes, so until you rebuild, the game plays with the old ones: new items, monsters or drop fixes from the patch stay hidden. Re-extract, then rebuild:
 
 ```powershell
-python tools/casc_extract.py --game "H:/Diablo II Resurrected" --dll path/to/CascLib.dll --filter "excel/" --out reference
+python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --out reference
 python build.py
 ```
 
@@ -89,7 +98,8 @@ revive_cost_fraction = 0.2    # 1.0 = vanilla
 
 [base_mf]
 enabled = true
-magic_find = 100              # built-in MF for every character; worn MF adds on top
+mode = "additive"             # additive: +MF added to worn MF | table: drop odds rewritten, multiplies
+magic_find = 100              # built-in MF for every character
 ```
 
 | Rune preset | Rune share ×F | Curve q | Ber (farming) | Ber (Hell Baal, with Bosses on) |
@@ -133,7 +143,21 @@ Most chase uniques are the only unique on their base, so a rarity weight can't s
 
 Item level 86-87 uniques need monster level 86+, so in level-85 zones only champions, uniques and bosses roll them (as in vanilla). While levelling, fewer uniques are eligible, so each comes faster: in Nightmare Act 5 Arreat's Face or Bartuc's takes ~9 h instead of 650-860 h. The full list is in [docs/uniques-proposal.html](docs/uniques-proposal.html); `python tools/uniques.py report` prints it too.
 
-**Base MF** (`itemratio.txt`)
+**Base MF**, additive mode (`skills.txt`, `states.txt`, default)
+Every character has the Kick skill at level 1, and no class, monster or mercenary uses it. The part turns Kick into a passive skill whose stat is `item_magicbonus` = `magic_find`, so every character gets that much Magic Find. The game attaches passive stats to the skill's `passivestate`, so a new state `sptuned_basemf` is appended to `states.txt` (without it the stat never applies). Verified in game: 19% worn MF shows as 119%. The game adds it to worn MF before applying diminishing returns, so 100 base + 100 worn is exactly 200 MF.
+
+To check it works: character screen (C) → Advanced Stats → Magic Find should read `magic_find` with no MF gear on. If it shows only your gear's MF, set `mode = "table"` and rebuild.
+
+| `[base_mf]` setting | Effect |
+|---|---|
+| `magic_find = 100` | Size of the bonus (any whole number) |
+| `mode = "additive"` | Bonus added to worn MF (default) |
+| `mode = "table"` | Drop odds rewritten instead; multiplies with worn MF, so stronger (100 + 100 worn ≈ uniques ×2.9 vs ×2.1) |
+| `enabled = false` | Off: only worn MF counts |
+
+Rebuild with `python build.py` after any change.
+
+**Base MF**, table mode (`itemratio.txt`)
 The game rolls each item's quality from `itemratio.txt` and divides the odds by (100 + effective MF) / 100. Effective MF has the game's diminishing returns: at the default 100% it is 71% for uniques, 83% for sets, 85% for rares and the full 100% for magic items (at 300%: 136%, 187%, 200%, 300%). The part divides every Ratio by that factor and multiplies its Divisor by it, picking the whole-number pair closest to the real MF math (uniques within 4%, sets and rares within 3%), so every drop for every character rolls as if that MF were worn. MF you do wear still applies on top. Runes, keys, gems and the Uniques part's chase roll don't use these odds. The hours on the docs pages are computed without it, so with Base MF on, unique, set and rare drops come about 1.7-1.85 times as often as the pages show (2.4-3 times at 300%).
 
 **Mercs** (`hireling.txt`)

@@ -28,7 +28,7 @@ from tables import (read_table, write_table, write_modinfo,  # noqa: E402
                     game_version, read_version, write_version)
 
 TABLE_SETS = ("", "base")
-MANAGED = ("treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio")
+MANAGED = ("treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states")
 LOOT_KEYS = ("uber_keys_mult", "ancient_statue_mult", "sunder_mult", "sunder_even_types",
              "essence_mult", "jewelry_mult", "jewelry_unique_mod", "jewelry_set_mod",
              "chase_jewelry_rarity")
@@ -132,7 +132,10 @@ def main():
     R, L, U, B, M, F = (s.get(k, {}) for k in ("runes", "loot", "uniques", "bosses", "mercs", "base_mf"))
     on = {k: bool(v.get("enabled", False)) for k, v in
           (("runes", R), ("loot", L), ("uniques", U), ("bosses", B), ("mercs", M), ("base_mf", F))}
-    mf = int(F.get("magic_find", 300))
+    mf = int(F.get("magic_find", 100))
+    mf_mode = str(F.get("mode", "additive")).lower()
+    if mf_mode not in ("additive", "table"):
+        sys.exit(f'base_mf mode must be "additive" or "table", not {mf_mode!r}')
     if on["base_mf"] and mf <= 0:
         on["base_mf"] = False
     print("parts:", ", ".join(f"{k} {'ON' if v else 'off'}" for k, v in on.items()))
@@ -190,9 +193,14 @@ def main():
                 print(f"  excel/{sub}: mercs {line}")
             out["hireling"] = hl
 
-        if on["base_mf"]:
+        if on["base_mf"] and mf_mode == "additive":
+            sk = read_table(os.path.join(src, "skills.txt"))
+            stt = read_table(os.path.join(src, "states.txt"))
+            print(f"  excel/{sub}: base MF {mf}% (additive) -> " + "; ".join(basemf.apply_additive(sk, stt, mf)))
+            out["skills"], out["states"] = sk, stt
+        elif on["base_mf"]:
             ir = read_table(os.path.join(src, "itemratio.txt"))
-            print(f"  excel/{sub}: base MF {mf}% -> " + "; ".join(basemf.apply(ir, mf)))
+            print(f"  excel/{sub}: base MF {mf}% (table) -> " + "; ".join(basemf.apply(ir, mf)))
             out["itemratio"] = ir
 
         if a.dry_run:
@@ -213,6 +221,16 @@ def main():
         print("dry run: nothing written")
         return
     write_modinfo(mpq, name, s.get("savepath", "../"))
+    # D2R 3.x compares a mod's data/global/dataversionbuild.txt with the game's and
+    # warns "Data version mismatch ... Detected data version: unknown" without it.
+    dvb = os.path.join(ROOT, "reference", "data", "global", "dataversionbuild.txt")
+    if os.path.exists(dvb):
+        dest = os.path.join(mpq, "data", "global", "dataversionbuild.txt")
+        with open(dvb, "rb") as fi, open(dest, "wb") as fo:
+            fo.write(fi.read())
+    else:
+        print("WARNING: reference/data/global/dataversionbuild.txt missing; the game will show a "
+              "data version warning. Extract it with --filter dataversionbuild.")
     if ref_v:
         write_version(mod_dir, ref_v)    # lets `python build.py --check` spot a later game patch
     print(f"mod written to {os.path.dirname(mpq)}")

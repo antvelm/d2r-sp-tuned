@@ -1,5 +1,17 @@
 """Base MF part: every character finds items as if wearing `magic_find` % MF.
 
+Two modes:
+
+additive (default)  The Kick skill, which every character has and nothing uses,
+                    becomes a passive that grants +`magic_find` % Magic Find
+                    (skills.txt). The game adds it to worn MF and applies its
+                    usual diminishing returns to the total, so 100 base + 100
+                    worn plays exactly like 200 MF. It shows in the character
+                    screen's Magic Find line.
+
+table               itemratio.txt is rewritten (below), which multiplies with
+                    worn MF: 100 base + 100 worn is stronger than 200 MF.
+
 The game rolls an item's quality (itemratio.txt) like this, per quality:
 
     chance = (Ratio - (ilvl - qlvl) // Divisor) * 128
@@ -25,6 +37,41 @@ from tables import header  # noqa: E402
 
 # quality column -> diminishing-returns cap (None = full MF)
 QUALITIES = (("Unique", 250), ("Set", 500), ("Rare", 600), ("Magic", None))
+
+
+CARRIER = "Kick"   # every character has it at level 1; no class, monster or merc uses it
+STATE = "sptuned_basemf"   # new states.txt row; the game attaches passive stats to a skill's passivestate
+
+
+def add_state(states, name=STATE):
+    """Appends a plain passive state row (like 'naturalresistance') to states.txt rows."""
+    h = header(states)
+    if any(r and r[h["state"]] == name for r in states[1:]):
+        return
+    ids = [int(r[h["*ID"]]) for r in states[1:] if r and r[h["*ID"]].strip().isdigit()]
+    row = [""] * len(states[0])
+    row[h["state"]], row[h["*ID"]] = name, str(max(ids) + 1)
+    if "*eol" in h:
+        row[h["*eol"]] = "0"
+    states.append(row)
+
+
+def apply_additive(skills, states, mf, carrier=CARRIER):
+    """Mutates skills and states rows in place: `carrier` becomes a passive +mf% Magic Find."""
+    if mf <= 0:
+        return []
+    add_state(states)
+    h = header(skills)
+    for r in skills[1:]:
+        if r and r[h["skill"]] == carrier:
+            if any(r[h[f"passivestat{i}"]].strip() for i in range(1, 15)):
+                raise ValueError(f"{carrier} already has passive stats; pick another carrier")
+            r[h["passive"]] = "1"
+            r[h["passivestate"]] = STATE
+            r[h["passivestat1"]] = "item_magicbonus"
+            r[h["passivecalc1"]] = str(int(mf))
+            return [f"{carrier} is a passive +{mf}% Magic Find on every character (adds to worn MF)"]
+    raise ValueError(f"skill {carrier!r} not found in skills.txt")
 
 
 def effective(mf, cap):
