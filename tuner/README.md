@@ -5,7 +5,7 @@ A controller-friendly settings app for SPTuned. It edits `settings.toml` (commen
 - **Steam Deck**: native Linux app, fullscreen in Game Mode, driven by the Deck's controls.
 - **Windows**: `sptuned-tuner.exe`, windowed (F11 or Setup → Fullscreen toggles), or start it with `--fullscreen`.
 
-Downloads (rebuilt on every push to `main`): [tuner-latest release](https://github.com/antvelm/d2r-sp-tuned/releases/tag/tuner-latest).
+Ready-built in the repo: [`bin/sptuned-tuner`](../bin/) (Linux / Steam Deck) and [`bin/sptuned-tuner.exe`](../bin/) (Windows). CI rebuilds both on every push to `main` that changes `tuner/`, commits them to `bin/` and also puts them on the [tuner-latest release](https://github.com/antvelm/d2r-sp-tuned/releases/tag/tuner-latest).
 
 ## What it does
 
@@ -42,18 +42,16 @@ Text fields (game folder, profile name, extra uniques): press A, type, A to conf
 Needs Python 3.11+ (SteamOS ships `python3`; check with `python3 --version` in Konsole).
 
 1. Switch to Desktop Mode and open Konsole.
-2. Get the repo and the tuner:
+2. Get the repo (the tuner comes with it, in `bin/`):
    ```sh
    git clone https://github.com/antvelm/d2r-sp-tuned.git ~/d2r-sp-tuned
-   cd ~/d2r-sp-tuned
-   curl -L -o sptuned-tuner https://github.com/antvelm/d2r-sp-tuned/releases/download/tuner-latest/sptuned-tuner-linux-x86_64
-   chmod +x sptuned-tuner
    ```
+   Later updates: `cd ~/d2r-sp-tuned && git pull`.
 3. Vanilla tables: copy the `reference/` folder from your PC into `~/d2r-sp-tuned/` (same game version), or extract them on the Deck as described in the main README.
-4. Steam → Games → **Add a Non-Steam Game to My Library** → Browse → `~/d2r-sp-tuned/sptuned-tuner`. Optionally rename it to "SPTuned Tuner".
+4. Steam → Games → **Add a Non-Steam Game to My Library** → Browse → `~/d2r-sp-tuned/bin/sptuned-tuner`. Optionally rename it to "SPTuned Tuner".
 5. Back in Game Mode, start it. Go to **Setup → Detect game folder** once, then press Start to build.
 
-The tuner finds the repo by looking next to its own file, so keep the binary in `~/d2r-sp-tuned` (or start it with `--root /path/to/d2r-sp-tuned`). If Steam's controller layout for it isn't a gamepad layout, pick the "Gamepad" template in its controller settings.
+The tuner finds the repo by looking in its own folder and the folders above it, so leave it in `bin/` (or start it with `--root /path/to/d2r-sp-tuned`). If Steam's controller layout for it isn't a gamepad layout, pick the "Gamepad" template in its controller settings.
 
 ## Command line
 
