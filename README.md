@@ -11,6 +11,8 @@
 | **Mercs** | Reviving a mercenary costs one fifth of vanilla. | on, `0.2` |
 | **Base MF** | Every character gets +100% Magic Find on top of what they wear, so you wear your strongest gear instead of MF gear. | on, `100`, additive |
 
+**Tuner app:** [tuner/](tuner/README.md) is a settings app for the Steam Deck (fullscreen, controller) and Windows (.exe): toggle parts, switch presets, save profiles, edit custom values and build the mod without touching `settings.toml` by hand. Downloads: [tuner-latest](https://github.com/antvelm/d2r-sp-tuned/releases/tag/tuner-latest).
+
 **All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot and Uniques pages. Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
 
 **Rune design with all the numbers:** [docs/rune-proposal.html](docs/rune-proposal.html). Download it and open it in a browser; GitHub shows HTML as source.

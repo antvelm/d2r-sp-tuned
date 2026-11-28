@@ -1,0 +1,63 @@
+name: tuner
+
+# Builds the tuner for Linux (Steam Deck) and Windows on every push to main that
+# touches tuner/, and puts both on the rolling "tuner-latest" release.
+on:
+  push:
+    branches: [main]
+    paths: ["tuner/**", ".github/workflows/tuner.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # 22.04: older glibc, so the binary runs on SteamOS and most distros
+          - os: ubuntu-22.04
+            asset: sptuned-tuner-linux-x86_64
+            bin: sptuned-tuner
+          - os: windows-latest
+            asset: sptuned-tuner-windows-x86_64.exe
+            bin: sptuned-tuner.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tuner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config libxkbcommon-dev libgl1-mesa-dev
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: Rename
+        shell: bash
+        run: cp target/release/${{ matrix.bin }} ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: tuner/${{ matrix.asset }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Update tuner-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          chmod +x dist/sptuned-tuner-linux-x86_64
+          gh release delete tuner-latest --repo "$REPO" --yes --cleanup-tag || true
+          gh release create tuner-latest dist/* --repo "$REPO" --target "$GITHUB_SHA" \
+            --prerelease --title "Tuner (latest build)" \
+            --notes "Built from $GITHUB_SHA. Linux binary for the Steam Deck, .exe for Windows. Setup: tuner/README.md"

@@ -2,4 +2,7 @@ reference/
 __pycache__/
 *.pyc
 mods/
-.claude/
+.claude/*
+!.claude/skills/
+tuner/target/
+.tuner-backups/
