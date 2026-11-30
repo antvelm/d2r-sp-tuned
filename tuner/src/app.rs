@@ -1215,9 +1215,26 @@ impl eframe::App for TunerApp {
             .frame(egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(14, 10)))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    // the title only fits next to all tabs and the "unsaved" badge on wide windows
-                    // (the Deck's desktop-mode window is ~800 px)
-                    if ui.available_width() >= 1120.0 {
+                    // Fit every tab, LT/RT and the "unsaved" badge into the logical width we have
+                    // (it depends on window size and zoom): show the title only when there is room,
+                    // and shrink the tab font when even the tabs alone don't fit.
+                    let avail = ui.available_width();
+                    let tabs_w = |ui: &egui::Ui, size: f32| -> f32 {
+                        let pad = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+                        TABS.iter()
+                            .map(|(_, n)| {
+                                egui::WidgetText::from(RichText::new(*n).size(size))
+                                    .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button)
+                                    .size()
+                                    .x
+                                    + pad
+                            })
+                            .sum()
+                    };
+                    const RESERVE: f32 = 240.0; // LT + RT keycaps and the saved/unsaved badge
+                    let full = tabs_w(ui, 19.0);
+                    let tab_size = if full + RESERVE <= avail { 19.0 } else { (19.0 * (avail - RESERVE) / full).clamp(11.0, 19.0) };
+                    if full + RESERVE + 230.0 <= avail {
                         ui.label(RichText::new("SPTuned Tuner").size(24.0).strong().color(ACCENT));
                         ui.add_space(16.0);
                     }
@@ -1226,7 +1243,7 @@ impl eframe::App for TunerApp {
                     let mut sel_rect = None;
                     for (i, (_, name)) in TABS.iter().enumerate() {
                         let sel = i == self.tab;
-                        let txt = RichText::new(*name).size(19.0).color(if sel { Color32::BLACK } else { TEXT });
+                        let txt = RichText::new(*name).size(tab_size).color(if sel { Color32::BLACK } else { TEXT });
                         let b = egui::Button::new(txt)
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
