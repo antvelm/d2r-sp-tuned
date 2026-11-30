@@ -3,8 +3,9 @@
 
 mod bosses;
 mod loot;
+pub mod perfect;
 mod runes;
-mod small;
+pub mod small;
 mod table;
 mod tccalc;
 pub mod parity;
@@ -16,7 +17,11 @@ use table::*;
 use toml_edit::{DocumentMut, Item};
 
 const TABLE_SETS: [&str; 2] = ["", "base"];
-const MANAGED: [&str; 7] = ["treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states"];
+const MANAGED: [&str; 18] = [
+    "treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states",
+    "setitems", "magicprefix", "magicsuffix", "automagic", "qualityitems", "runes", "cubemain",
+    "propertygroups", "weapons", "armor", "misc",
+];
 
 pub type Log<'a> = &'a mut dyn FnMut(&str);
 
@@ -143,6 +148,37 @@ fn uniques_params(s: Option<&Item>) -> Res<uniques::UniqueParams> {
     Ok(uniques::UniqueParams { hours_per_item: hours, hours_label: label, items })
 }
 
+fn perfect_params(s: Option<&Item>) -> Res<perfect::PerfectParams> {
+    let tiers = match get(s, "affix_tiers") {
+        None => "perfect".to_string(),
+        Some(i) => py_str(i),
+    }
+    .to_lowercase();
+    if !perfect::TIERS.contains(&tiers.as_str()) {
+        return Err(format!("settings: perfect.affix_tiers must be perfect | equal | normal, not '{tiers}'"));
+    }
+    Ok(perfect::PerfectParams { switches: perfect::SWITCHES.map(|k| truthy(get(s, k), true)), affix_tiers: tiers })
+}
+
+fn item_level_params(s: Option<&Item>) -> small::ItemLevelParams {
+    small::ITEM_LEVEL_SWITCHES.map(|k| truthy(get(s, k), true))
+}
+
+/// Python str() of a scalar settings value (enough for error messages).
+fn py_str(i: &Item) -> String {
+    if let Some(s) = i.as_str() {
+        s.to_string()
+    } else if let Some(b) = i.as_bool() {
+        if b { "True".into() } else { "False".into() }
+    } else if let Some(n) = i.as_integer() {
+        n.to_string()
+    } else if let Some(f) = i.as_float() {
+        py_float(f)
+    } else {
+        i.to_string().trim().to_string()
+    }
+}
+
 /// Python's repr of a float, enough for log lines.
 fn py_float(x: f64) -> String {
     if x.fract() == 0.0 && x.abs() < 1e16 { format!("{x:.1}") } else { format!("{x}") }
@@ -239,6 +275,7 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
     let d = &c.doc;
     let (rs, ls, us, bs, ms, fs) =
         (section(d, "runes"), section(d, "loot"), section(d, "uniques"), section(d, "bosses"), section(d, "mercs"), section(d, "base_mf"));
+    let (ps, is) = (section(d, "perfect"), section(d, "item_level"));
     let mut on = [
         ("runes", truthy(get(rs, "enabled"), false)),
         ("loot", truthy(get(ls, "enabled"), false)),
@@ -246,6 +283,8 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
         ("bosses", truthy(get(bs, "enabled"), false)),
         ("mercs", truthy(get(ms, "enabled"), false)),
         ("base_mf", truthy(get(fs, "enabled"), false)),
+        ("perfect", truthy(get(ps, "enabled"), false)),
+        ("item_level", truthy(get(is, "enabled"), false)),
     ];
     let mf = as_int(get(fs, "magic_find"), 100);
     let mf_mode = as_str(get(fs, "mode"), "additive").to_lowercase();
@@ -282,6 +321,16 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
             g(p.hours_per_item),
             p.items.len()
         ));
+    }
+    let pp = if is_on("perfect") { Some(perfect_params(ps)?) } else { None };
+    if let Some(p) = &pp {
+        let sw: Vec<&str> = perfect::SWITCHES.iter().copied().filter(|k| p.on(k)).collect();
+        log(&format!("  perfect: affix tiers {}, {}", p.affix_tiers, sw.join(", ")));
+    }
+    let ip = if is_on("item_level") { Some(item_level_params(is)) } else { None };
+    if let Some(p) = &ip {
+        let sw: Vec<&str> = small::ITEM_LEVEL_SWITCHES.iter().zip(p).filter(|(_, on)| **on).map(|(k, _)| *k).collect();
+        log(&format!("  item level: {}", sw.join(", ")));
     }
 
     for sub in TABLE_SETS {
@@ -351,6 +400,35 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
             let l = small::table_mode(&mut ir, mf)?;
             log(&format!("  excel/{sub}: base MF {mf}% (table) -> {}", l.join("; ")));
             out.push(("itemratio", ir));
+        }
+
+        if let Some(p) = &pp {
+            // tables an earlier part already changed (loot's uniqueitems) are built on
+            let mut pt: Vec<(&str, Table)> = Vec::new();
+            for t in perfect::needed(p) {
+                let rows = match out.iter().position(|(n, _)| *n == t) {
+                    Some(i) => out.remove(i).1,
+                    None => read_table(&src.join(format!("{t}.txt")))?,
+                };
+                pt.push((t, rows));
+            }
+            for line in perfect::apply(&mut pt, p)? {
+                log(&format!("  excel/{sub}: perfect {line}"));
+            }
+            out.extend(pt);
+        }
+        if let Some(p) = &ip {
+            let mut it: Vec<(&str, Table)> = Vec::new();
+            for t in small::item_level_needed(p) {
+                it.push((t, read_table(&src.join(format!("{t}.txt")))?));
+            }
+            for line in small::item_level(&mut it, p)? {
+                log(&format!("  excel/{sub}: item level {line}"));
+            }
+            for (t, rows) in it {
+                out.retain(|(n, _)| *n != t);
+                out.push((t, rows));
+            }
         }
 
         if opts.dry_run {

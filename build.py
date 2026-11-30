@@ -7,7 +7,8 @@
 
 Always starts from the vanilla tables, applies the enabled parts in memory
 (runes -> loot -> uniques -> bosses on treasureclassex.txt, bosses on monstats.txt, mercs on
-hireling.txt, base MF on itemratio.txt) and writes both table sets the game ships: excel/ (with the
+hireling.txt, base MF on itemratio.txt, perfect rolls on the item/affix tables, item level on
+weapons/armor/misc.txt) and writes both table sets the game ships: excel/ (with the
 3.x expansion) and excel/base/. Files of disabled parts are removed from the
 mod folder so the game falls back to vanilla for them.
 """
@@ -21,14 +22,18 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import basemf  # noqa: E402
 import bosses  # noqa: E402
 import loot  # noqa: E402
+import itemlevel  # noqa: E402
 import mercs  # noqa: E402
+import perfect  # noqa: E402
 import runes  # noqa: E402
 import uniques  # noqa: E402
 from tables import (read_table, write_table, write_modinfo,  # noqa: E402
                     game_version, read_version, write_version)
 
 TABLE_SETS = ("", "base")
-MANAGED = ("treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states")
+MANAGED = ("treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states",
+           "setitems", "magicprefix", "magicsuffix", "automagic", "qualityitems", "runes", "cubemain",
+           "propertygroups", "weapons", "armor", "misc")
 LOOT_KEYS = ("uber_keys_mult", "ancient_statue_mult", "sunder_mult", "sunder_even_types",
              "essence_mult", "jewelry_mult", "jewelry_unique_mod", "jewelry_set_mod",
              "chase_jewelry_rarity")
@@ -69,6 +74,19 @@ def rune_params(cfg):
     return dict(q=q, rune_mult=mult,
                 countess_floor=bool(cfg.get("countess_vanilla_floor", True)),
                 countess_bonus_picks=int(cfg.get("countess_bonus_rolls", 1)))
+
+
+def perfect_params(cfg):
+    tiers = str(cfg.get("affix_tiers", "perfect")).lower()
+    if tiers not in perfect.TIERS:
+        sys.exit(f"settings: perfect.affix_tiers must be perfect | equal | normal, not {tiers!r}")
+    p = {k: bool(cfg.get(k, True)) for k in perfect.SWITCHES}
+    p["affix_tiers"] = tiers
+    return p
+
+
+def item_level_params(cfg):
+    return {k: bool(cfg.get(k, True)) for k in itemlevel.SWITCHES}
 
 
 def extracted_version(excel):
@@ -129,9 +147,11 @@ def main():
         bar = "!" * 78
         for line in (bar, "WARNING: " + line_ref, bar):
             print(line)
-    R, L, U, B, M, F = (s.get(k, {}) for k in ("runes", "loot", "uniques", "bosses", "mercs", "base_mf"))
+    R, L, U, B, M, F, P, I = (s.get(k, {}) for k in ("runes", "loot", "uniques", "bosses", "mercs", "base_mf",
+                                                    "perfect", "item_level"))
     on = {k: bool(v.get("enabled", False)) for k, v in
-          (("runes", R), ("loot", L), ("uniques", U), ("bosses", B), ("mercs", M), ("base_mf", F))}
+          (("runes", R), ("loot", L), ("uniques", U), ("bosses", B), ("mercs", M), ("base_mf", F),
+           ("perfect", P), ("item_level", I))}
     mf = int(F.get("magic_find", 100))
     mf_mode = str(F.get("mode", "additive")).lower()
     if mf_mode not in ("additive", "table"):
@@ -150,6 +170,13 @@ def main():
         up = uniques_params(U)
         print(f"  uniques: preset {U.get('preset', 'sp')} (~1 per {up['hours_per_item']:g} h each, "
               f"{len(up['items'])} uniques)")
+    if on["perfect"]:
+        pp = perfect_params(P)
+        print(f"  perfect: affix tiers {pp['affix_tiers']}, "
+              + ", ".join(k for k in perfect.SWITCHES if pp[k]))
+    if on["item_level"]:
+        ip = item_level_params(I)
+        print("  item level: " + ", ".join(k for k in itemlevel.SWITCHES if ip[k]))
 
     for sub in TABLE_SETS:
         src = os.path.join(excel, sub)
@@ -202,6 +229,17 @@ def main():
             ir = read_table(os.path.join(src, "itemratio.txt"))
             print(f"  excel/{sub}: base MF {mf}% (table) -> " + "; ".join(basemf.apply(ir, mf)))
             out["itemratio"] = ir
+
+        if on["perfect"]:
+            pt = {t: out.get(t) or read_table(os.path.join(src, f"{t}.txt")) for t in perfect.needed(pp)}
+            for line in perfect.apply(pt, pp):
+                print(f"  excel/{sub}: perfect {line}")
+            out.update(pt)
+        if on["item_level"]:
+            it = {t: read_table(os.path.join(src, f"{t}.txt")) for t in itemlevel.needed(ip)}
+            for line in itemlevel.apply(it, ip):
+                print(f"  excel/{sub}: item level {line}")
+            out.update(it)
 
         if a.dry_run:
             continue

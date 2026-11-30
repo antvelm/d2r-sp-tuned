@@ -27,6 +27,7 @@ enum Tab {
     Runes,
     Loot,
     Uniques,
+    Items,
     Other,
     Profiles,
     Build,
@@ -37,6 +38,7 @@ const TABS: &[(Tab, &str)] = &[
     (Tab::Runes, "Runes"),
     (Tab::Loot, "Loot"),
     (Tab::Uniques, "Uniques"),
+    (Tab::Items, "Items"),
     (Tab::Other, "Bosses · Mercs · MF"),
     (Tab::Profiles, "Presets"),
     (Tab::Build, "Build"),
@@ -118,7 +120,7 @@ pub struct TunerApp {
     input: Input,
     runner: Runner,
     tab: usize,
-    focus: [usize; 8],
+    focus: [usize; TABS.len()],
     scroll_to_focus: bool,
     editing: Option<EditTarget>,
     edit_buf: String,
@@ -172,7 +174,7 @@ impl TunerApp {
             input: Input::new(opts.deck),
             runner: Runner::new(),
             tab: 0,
-            focus: [0; 8],
+            focus: [0; TABS.len()],
             scroll_to_focus: true,
             editing: None,
             edit_buf: String::new(),
@@ -271,6 +273,7 @@ impl TunerApp {
                 }
                 r.push(Row::Field(schema::field("mercs", "revive_cost_fraction")));
                 r.push(Row::Field(schema::field("base_mf", "magic_find")));
+                r.push(Row::Field(schema::field("perfect", "affix_tiers")));
                 r.push(Row::Header("Apply".into()));
                 r.push(Row::act(Action::SaveBuild, "Save & build mod", "Write settings.toml and rebuild the mod into the game folder. Start button does this from any tab."));
             }
@@ -289,6 +292,12 @@ impl TunerApp {
                 for n in &self.chase {
                     r.push(Row::Exclude(n.clone()));
                 }
+            }
+            Tab::Items => {
+                r.push(Row::Header("Perfect rolls".into()));
+                part_fields(&mut r, "perfect");
+                r.push(Row::Header("Item level".into()));
+                part_fields(&mut r, "item_level");
             }
             Tab::Other => {
                 r.push(Row::Header("Bosses".into()));

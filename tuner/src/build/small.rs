@@ -142,3 +142,69 @@ pub fn table_mode(itemratio: &mut Table, mf: i64) -> Res<Vec<String>> {
     }
     Ok(log)
 }
+
+// ------------------------------------------------------------- item level
+// Port of tools/itemlevel.py: ShowLevel=1 so the game prints the item level in the name.
+pub const ITEM_LEVEL_SWITCHES: [&str; 5] = ["weapons", "armor", "jewelry", "charms", "jewels"];
+const MISC_CODES: [(&str, &[&str]); 3] = [("jewelry", &["amu", "rin"]), ("charms", &["cm1", "cm2", "cm3"]), ("jewels", &["jew"])];
+
+/// One flag per entry of ITEM_LEVEL_SWITCHES, same order.
+pub type ItemLevelParams = [bool; 5];
+
+fn il_on(p: &ItemLevelParams, switch: &str) -> bool {
+    ITEM_LEVEL_SWITCHES.iter().position(|s| *s == switch).is_some_and(|i| p[i])
+}
+
+fn show(rows: &mut Table, pick: impl Fn(&Row, &std::collections::HashMap<String, usize>) -> bool) -> Res<usize> {
+    let h = header(rows);
+    let (sl, code) = (col(&h, "ShowLevel")?, col(&h, "code")?);
+    let mut n = 0;
+    for r in rows.iter_mut().skip(1) {
+        if !r[code].is_empty() && pick(r, &h) && r[sl] != "1" {
+            r[sl] = "1".into();
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+fn misc_codes(p: &ItemLevelParams) -> Vec<&'static str> {
+    let mut codes: Vec<&str> = MISC_CODES.iter().filter(|(k, _)| il_on(p, k)).flat_map(|(_, cs)| cs.iter().copied()).collect();
+    codes.sort_unstable();
+    codes
+}
+
+/// Mutates weapons / armor / misc in place (only those `item_level_needed` lists). Returns change lines.
+pub fn item_level(tables: &mut [(&'static str, Table)], p: &ItemLevelParams) -> Res<Vec<String>> {
+    let get = |tables: &[(&'static str, Table)], name: &str| -> Res<usize> {
+        tables.iter().position(|(n, _)| *n == name).ok_or_else(|| format!("item level: table {name} not loaded"))
+    };
+    let mut log = Vec::new();
+    if il_on(p, "weapons") {
+        let i = get(tables, "weapons")?;
+        let tc = col(&header(&tables[i].1), "type")?;
+        // throwing potions (gas / oil) stay as they are
+        let n = show(&mut tables[i].1, |r, _| r[tc] != "tpot")?;
+        log.push(format!("weapons: {n} item types show their level"));
+    }
+    if il_on(p, "armor") {
+        let i = get(tables, "armor")?;
+        let n = show(&mut tables[i].1, |_, _| true)?;
+        log.push(format!("armor: {n} item types show their level"));
+    }
+    let codes = misc_codes(p);
+    if !codes.is_empty() {
+        let i = get(tables, "misc")?;
+        let n = show(&mut tables[i].1, |r, h| codes.contains(&r[h["code"]].as_str()))?;
+        log.push(format!("misc: {n} item types show their level ({})", codes.join(", ")));
+    }
+    Ok(log)
+}
+
+pub fn item_level_needed(p: &ItemLevelParams) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = ["weapons", "armor"].into_iter().filter(|t| il_on(p, t)).collect();
+    if MISC_CODES.iter().any(|(k, _)| il_on(p, k)) {
+        out.push("misc");
+    }
+    out
+}

@@ -13,7 +13,7 @@ fn set(d: &mut DocumentMut, s: &str, k: &str, v: toml_edit::Item) {
 }
 
 fn all(d: &mut DocumentMut, on: bool) {
-    for s in ["runes", "loot", "uniques", "bosses", "mercs", "base_mf"] {
+    for s in ["runes", "loot", "uniques", "bosses", "mercs", "base_mf", "perfect", "item_level"] {
         set(d, s, "enabled", value(on));
     }
 }
@@ -24,6 +24,13 @@ const VARIANTS: &[(&str, Edit)] = &[
         all(d, true);
         for s in ["runes", "loot", "uniques"] {
             set(d, s, "preset", value("sp"));
+        }
+        set(d, "perfect", "affix_tiers", value("perfect"));
+        for k in ["unique", "set", "magic_rare", "superior", "runeword", "crafted", "auto_affixes", "property_groups"] {
+            set(d, "perfect", k, value(true));
+        }
+        for k in ["weapons", "armor", "jewelry", "charms", "jewels"] {
+            set(d, "item_level", k, value(true));
         }
     }),
     ("all mild, MF 50, mercs 0.5", |d| {
@@ -84,6 +91,46 @@ const VARIANTS: &[(&str, Edit)] = &[
         all(d, false);
         set(d, "mercs", "enabled", value(true));
         set(d, "base_mf", "enabled", value(true));
+        set(d, "item_level", "enabled", value(true));
+    }),
+    ("perfect, equal affix tiers", |d| {
+        all(d, false);
+        set(d, "perfect", "enabled", value(true));
+        set(d, "perfect", "affix_tiers", value("equal"));
+        for k in ["unique", "set", "magic_rare", "superior", "runeword", "crafted", "auto_affixes", "property_groups"] {
+            set(d, "perfect", k, value(true));
+        }
+    }),
+    ("perfect, normal tiers, no unique/crafted", |d| {
+        all(d, false);
+        set(d, "perfect", "enabled", value(true));
+        set(d, "perfect", "affix_tiers", value("Normal"));
+        for k in ["set", "magic_rare", "superior", "runeword", "auto_affixes", "property_groups"] {
+            set(d, "perfect", k, value(true));
+        }
+        set(d, "perfect", "unique", value(false));
+        set(d, "perfect", "crafted", value(false));
+    }),
+    ("item level jewelry + charms only", |d| {
+        all(d, false);
+        set(d, "item_level", "enabled", value(true));
+        for k in ["weapons", "armor", "jewels"] {
+            set(d, "item_level", k, value(false));
+        }
+        set(d, "item_level", "jewelry", value(true));
+        set(d, "item_level", "charms", value(true));
+    }),
+    ("chase jewelry + perfect uniques", |d| {
+        all(d, false);
+        set(d, "loot", "enabled", value(true));
+        set(d, "loot", "preset", value("custom"));
+        set(d, "loot", "chase_jewelry_rarity", value(true));
+        set(d, "perfect", "enabled", value(true));
+        set(d, "perfect", "affix_tiers", value("perfect"));
+        for k in ["set", "magic_rare", "superior", "runeword", "crafted", "auto_affixes", "property_groups"] {
+            set(d, "perfect", k, value(false));
+        }
+        set(d, "perfect", "unique", value(true));
     }),
     ("mod off", |d| all(d, false)),
 ];

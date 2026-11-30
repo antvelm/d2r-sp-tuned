@@ -10,16 +10,20 @@
 | **Bosses** | Duriel, Mephisto, Diablo and Baal drop as on the first (quest) kill every time. | on |
 | **Mercs** | Reviving a mercenary costs one fifth of vanilla. | on, `0.2` |
 | **Base MF** | Every character gets +100% Magic Find on top of what they wear, so you wear your strongest gear instead of MF gear. | on, `100`, additive |
+| **Perfect rolls** | Every property on a new unique, set, magic, rare, superior, runeword or crafted item rolls its maximum (Godly armor always +200% defense), and an item only gets the best affix tier its level allows. Items you already have keep their rolls. Port of olegbl's [Perfect Drops](https://www.nexusmods.com/diablo2resurrected/mods/182). | on, `perfect` tiers |
+| **Item level** | Item names show the item level, e.g. "Mancatcher (82)": weapons, armor, rings, amulets, charms, jewels. Display only. Port of olegbl's [Show Item Level](https://www.nexusmods.com/diablo2resurrected/mods/174). | on |
 
 **Tuner app:** [tuner/](tuner/README.md) is a settings app for the Steam Deck (fullscreen, controller) and Windows (.exe): toggle parts, switch presets, save profiles, edit custom values and build the mod without touching `settings.toml` by hand. It needs no Python: the build is built in. Ready to run: `bin/sptuned-tuner` (Steam Deck / Linux), `bin/sptuned-tuner.exe` (Windows).
 
-**All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot and Uniques pages. Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
+**All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot, Uniques and Perfect rolls pages. Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
 
 **Rune design with all the numbers:** [docs/rune-proposal.html](docs/rune-proposal.html). Download it and open it in a browser; GitHub shows HTML as source.
 
 **Loot design with all the numbers:** [docs/loot-proposal.html](docs/loot-proposal.html).
 
 **Every boosted unique, vanilla vs modded hours per preset:** [docs/uniques-proposal.html](docs/uniques-proposal.html).
+
+**Perfect rolls and Item level, switches and affix tier ladders:** [docs/perfect-rolls.html](docs/perfect-rolls.html).
 
 ## Quick start
 
@@ -185,6 +189,9 @@ Both table sets the game ships are written: `excel/` (with the 3.x expansion) an
 | `tools/make_page.py` | Regenerates `docs/rune-proposal.html` (standalone) and `docs/rune-index.html` (artifact version) |
 | `tools/make_loot_page.py` | Regenerates `docs/loot-proposal.html` and `docs/loot-index.html` |
 | `tools/make_uniques_page.py` | Regenerates `docs/uniques-proposal.html` and `docs/uniques-index.html` |
+| `tools/perfect.py` | Perfect rolls part |
+| `tools/itemlevel.py` | Item level part |
+| `tools/make_perfect_page.py` | Regenerates `docs/perfect-rolls.html` and `docs/perfect-index.html` |
 | `tools/site_nav.py` | Shared nav bar for every page; run it to regenerate the hub `docs/index.html` (and `docs/hub-index.html`) |
 
 Blizzard's game files are deliberately not in this repo (`reference/` is git-ignored). Everything is generated from your own install.

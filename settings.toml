@@ -95,3 +95,35 @@ revive_cost_fraction = 0.2
 enabled = true
 mode = "additive"   # additive | table
 magic_find = 100
+
+
+[perfect]
+# Perfect rolls (port of olegbl's Perfect Drops): every property on a newly
+# generated item rolls its maximum value. Items you already have keep their rolls.
+# Skill charges, chance-to-cast, random skill picks and per-hit damage ranges stay random.
+enabled = true
+# perfect | equal | normal
+#   perfect  an item only gets the highest tier of an affix its level allows
+#            (no +10 life prefix on an ilvl 85 item)
+#   equal    every tier of an affix is equally likely
+#   normal   vanilla tier odds, only the value within a tier is maxed
+affix_tiers = "perfect"
+unique = true          # unique items
+set = true             # set items
+magic_rare = true      # magic and rare affixes
+superior = true        # superior (high quality) bonuses
+runeword = true        # runeword properties
+crafted = true         # Horadric Cube crafted items
+auto_affixes = true    # automatic affixes (class items' and some bases' built-in mods)
+property_groups = true # random property groups (propertygroups.txt)
+
+
+[item_level]
+# Item level in the item name, e.g. "Mancatcher (82)" (port of olegbl's Show Item Level).
+# Display only; drops are unchanged.
+enabled = true
+weapons = true
+armor = true
+jewelry = true   # rings and amulets
+charms = true
+jewels = true

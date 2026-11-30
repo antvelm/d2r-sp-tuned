@@ -12,7 +12,8 @@ import os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PAGES = [("hub", "Overview", "index.html"), ("runes", "Runes", "rune-proposal.html"),
-         ("loot", "Loot", "loot-proposal.html"), ("uniques", "Uniques", "uniques-proposal.html")]
+         ("loot", "Loot", "loot-proposal.html"), ("uniques", "Uniques", "uniques-proposal.html"),
+         ("perfect", "Perfect rolls", "perfect-rolls.html")]
 
 NAV_CSS = """<style>
 .sp-nav{--nv-bg:#ffffff;--nv-fg:#1c1f26;--nv-muted:#5d6472;--nv-line:#d9dce3;--nv-gold:#8a6d2b;--nv-soft:#efe6cf;

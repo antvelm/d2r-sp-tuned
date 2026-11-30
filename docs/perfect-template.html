@@ -1,0 +1,139 @@
+<title>SPTuned Perfect rolls</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: header, change counts, what each switch does, the affix tier ladders, what stays random, item level, credits */
+:root{
+  --bg:#f3f4f6; --panel:#ffffff; --fg:#1c1f26; --muted:#5d6472; --line:#d9dce3;
+  --gold:#8a6d2b; --gold-soft:#efe6cf; --van:#a3473a;
+  --display:"Cinzel",Georgia,serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121317; --panel:#1a1c22; --fg:#e7e4dc; --muted:#9aa0ab; --line:#2c2f37;
+  --gold:#c7ab6b; --gold-soft:#2b2618; --van:#e0897b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121317; --panel:#1a1c22; --fg:#e7e4dc; --muted:#9aa0ab; --line:#2c2f37;
+  --gold:#c7ab6b; --gold-soft:#2b2618; --van:#e0897b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1{font-family:var(--display);color:var(--gold);font-size:2rem;margin:0;letter-spacing:.02em;text-wrap:balance}
+h2{font-family:var(--display);font-size:1.1rem;margin:0 0 8px;letter-spacing:.03em}
+h3{font-size:.95rem;margin:12px 0 6px}
+.lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.lede{max-width:72ch;color:var(--muted);margin:6px 0 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
+.fact b{display:block;font-family:var(--mono);font-size:1.25rem;color:var(--gold);font-variant-numeric:tabular-nums}
+.fact span{color:var(--muted);font-size:.85rem}
+section{min-width:0}
+.prose{max-width:78ch;display:grid;gap:10px}
+.prose p,.prose ul{margin:0}
+.prose li{margin:2px 0}
+.tablebox{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+.wide{min-width:640px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;white-space:nowrap;background:var(--panel)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.name{color:var(--gold);font-weight:600;white-space:nowrap}
+.van{color:var(--van)}
+.mod{font-weight:600}
+.note{color:var(--muted);font-size:.8rem}
+code{font-family:var(--mono);font-size:.85em;background:var(--gold-soft);padding:1px 4px;border-radius:3px}
+a{color:var(--gold)}
+a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.foot{color:var(--muted);font-size:.82rem}
+</style>
+
+__NAV__
+<div class="wrap">
+  <header>
+    <div class="lbl">SPTuned · Perfect rolls and Item level · item and affix tables</div>
+    <h1>SPTuned Perfect rolls</h1>
+    <p class="lede">Every property on a newly generated item rolls its maximum value: __UEX__, a Godly armor always +200% defense. With the default affix mode an item also only gets the best tier of an affix its level allows. Port of olegbl's <a href="https://www.nexusmods.com/diablo2resurrected/mods/182">Perfect Drops</a>. Settings: <code>[perfect]</code> in <code>settings.toml</code>, every switch on by default.</p>
+  </header>
+
+  <section class="facts" aria-label="Changes in the game files">__FACTS__</section>
+
+  <section>
+    <h2>What each switch does</h2>
+    <div class="tablebox"><table class="wide">
+      <thead><tr><th>Switch</th><th>Table</th><th>What gets its top roll</th></tr></thead>
+      <tbody>__SWITCHES__</tbody>
+    </table></div>
+    <p class="note">Each min/max range has its min raised to its max, so the game's roll can only land on the top value.</p>
+  </section>
+
+  <section class="prose">
+    <h2>Affix tiers: <code>affix_tiers</code></h2>
+    <p>Magic and rare affixes come in tiers: the same bonus at rising item levels and values. In vanilla, a level-85 armor can still roll the lowest tier. The value is maxed within whatever tier is picked in all three modes; the mode decides which tiers can be picked.</p>
+    <ul>
+      <li><b><code>perfect</code></b> (default): each tier stops one level below the next tier of the same affix, so an item only rolls the highest tier its affix level allows.</li>
+      <li><b><code>equal</code></b>: every tier that can drop is equally likely (frequency 1).</li>
+      <li><b><code>normal</code></b>: vanilla tier odds.</li>
+    </ul>
+    <h3>Example: armor +% defense prefix (<code>magicprefix.txt</code>, <code>ac%</code> on <code>armo</code>)</h3>
+  </section>
+  <div class="tablebox"><table class="wide">
+    <thead><tr><th>Prefix</th><th class="num">Vanilla levels</th><th class="num">Vanilla value</th><th class="num">Weight</th><th>On rares</th><th class="num"><code>perfect</code> levels</th><th class="num">Value (all modes)</th></tr></thead>
+    <tbody>__AC_ROWS__</tbody>
+  </table></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>Item at affix level 85 with a +% defense prefix</th><th class="num">normal</th><th class="num">equal</th><th class="num">perfect</th></tr></thead>
+    <tbody>__AC_ODDS__</tbody>
+  </table></div>
+
+  <section class="prose">
+    <h3>Example: life suffix on body armor (<code>magicsuffix.txt</code>, <code>hp</code>)</h3>
+    <p>These rows serve several item types at once (body armor, belts, amulets, pelts, circlets), so in <code>perfect</code> mode each is first split into one row per type and the ladder is capped per type.</p>
+  </section>
+  <div class="tablebox"><table class="wide">
+    <thead><tr><th>Suffix</th><th class="num">Vanilla levels</th><th class="num">Vanilla value</th><th>On rares</th><th class="num"><code>perfect</code> levels</th><th class="num">Value (all modes)</th></tr></thead>
+    <tbody>__LIFE_ROWS__</tbody>
+  </table></div>
+  <p class="note">"Levels" is the affix level, which for most endgame items is the item level. A tier that can't appear on rares (blank in "On rares") doesn't end a tier that can: the best rare tier stays open, so a rare never loses an affix it could roll in vanilla. In that level range a magic item can get either one.</p>
+
+  <section class="prose">
+    <h2>What stays random</h2>
+    <p>Properties whose min/max mean something other than a value range are left alone (<code>EXCLUDE</code> in <code>tools/perfect.py</code>):</p>
+    <ul>
+      <li>skill charges (<code>charged</code>): min/max are charges and skill level</li>
+      <li>chance to cast on attack, hit, kill, death, level-up or when hit (<code>att-skill</code>, <code>hit-skill</code>, <code>gethit-skill</code>, ...)</li>
+      <li>random skill and class skill picks (<code>skill-rand</code>, <code>randclassskill</code>)</li>
+      <li>elemental, magic, poison, throw and normal damage ranges (<code>dmg-fire</code>, <code>dmg-ltng</code>, ...): their min/max are rolled on every hit, not when the item drops</li>
+    </ul>
+    <p><b>Items you already have keep their rolls.</b> Only items generated after the build are perfect: drops, vendor stock, cube results, new runewords.</p>
+  </section>
+
+  <section class="prose">
+    <h2>Where SPTuned differs from the original</h2>
+    <ul>
+      <li>Only tiers that can actually drop count (spawnable, frequency above 0, a level), so classic-only and disabled rows don't cut a ladder short.</li>
+      <li>Every row of a tier is capped, not only the last one.</li>
+      <li>A magic-only tier never ends a tier that rares can roll, so rares keep every affix they can get in vanilla.</li>
+      <li>Partial-set bonuses (<code>aprop</code> columns of <code>setitems.txt</code>) are maxed too.</li>
+      <li>A tier is never made longer than vanilla: an existing max level lower than the cap stays.</li>
+      <li>The first affix row of a table is split per item type too.</li>
+      <li>The row numbers of existing affixes never move: split copies go after the table is padded to a fixed size, and saved items refer to affixes by row number.</li>
+    </ul>
+  </section>
+
+  <section class="prose" id="item-level">
+    <h2>Item level</h2>
+    <p>Item names show the item level, e.g. <i>Mancatcher (82)</i>, so you can tell at a glance what a base can roll (sockets, affix tiers). Display only: drops don't change. Port of olegbl's <a href="https://www.nexusmods.com/diablo2resurrected/mods/174">Show Item Level</a>. Settings: <code>[item_level]</code>, all on by default.</p>
+  </section>
+  <div class="tablebox"><table>
+    <thead><tr><th>Switch</th><th>Item types</th><th class="num">Types</th></tr></thead>
+    <tbody>__IL_ROWS__</tbody>
+  </table></div>
+  <p class="note">The game prints the level for every item type whose <code>ShowLevel</code> column is 1 in <code>weapons.txt</code>, <code>armor.txt</code> or <code>misc.txt</code>; the part sets it to 1. Throwing potions stay as they are.</p>
+
+  <section class="prose">
+    <h2>Credits</h2>
+    <p>Both parts are ports of mods by <b>olegbl</b>, author of D2RMM: <a href="https://www.nexusmods.com/diablo2resurrected/mods/182">Perfect Drops</a> (Nexus mod 182) and <a href="https://www.nexusmods.com/diablo2resurrected/mods/174">Show Item Level</a> (Nexus mod 174). Source: <a href="https://github.com/olegbl/d2rmm.mods">github.com/olegbl/d2rmm.mods</a>.</p>
+  </section>
+
+  <p class="foot">Numbers come from the vanilla tables in <code>reference/</code> run through <code>tools/perfect.py</code> and <code>tools/itemlevel.py</code> (<code>excel/</code> set, every switch on). Regenerate with <code>python tools/make_perfect_page.py</code>; <code>python build.py --dry-run</code> prints the same counts.</p>
+</div>

@@ -79,6 +79,24 @@ pub const FIELDS: &[Field] = &[
     f("base_mf", "enabled", "Base MF", "Built-in Magic Find for every character, so you can wear your strongest gear.", on(true)),
     f("base_mf", "mode", "MF mode", "additive: +MF added to what you wear (shows on the character screen). table: drop odds rewritten, multiplies with worn MF (stronger).", Kind::Choice { options: &["additive", "table"], default: "additive" }),
     f("base_mf", "magic_find", "Magic Find %", "Built-in MF for every character. 100 alone: uniques x1.7, sets x1.8, rares x1.85, magic x2.", int(0, 1000, 10, 50, 100)),
+    // ---- perfect rolls
+    f("perfect", "enabled", "Perfect rolls", "Every property on a newly generated item rolls its maximum (port of Perfect Drops). Items you already have keep their rolls.", on(true)),
+    f("perfect", "affix_tiers", "Affix tiers", "perfect: only the best tier of an affix the item level allows (no +10 life on an ilvl 85 item). equal: every tier equally likely. normal: vanilla tier odds, only the value is maxed.", Kind::Choice { options: &["perfect", "equal", "normal"], default: "perfect" }),
+    f("perfect", "unique", "Unique items", "Unique item properties roll their max.", on(true)),
+    f("perfect", "set", "Set items", "Set item properties roll their max.", on(true)),
+    f("perfect", "magic_rare", "Magic & rare affixes", "Prefixes and suffixes on magic, rare and crafted items roll their max (affix tiers above apply).", on(true)),
+    f("perfect", "superior", "Superior bonuses", "Superior (high quality) bases always get their top bonus to damage, defense or durability.", on(true)),
+    f("perfect", "runeword", "Runewords", "Runeword properties roll their max (e.g. Spirit's cast rate, Insight's Meditation level).", on(true)),
+    f("perfect", "crafted", "Crafted items", "Horadric Cube crafts: the recipe's own fixed mods roll their max.", on(true)),
+    f("perfect", "auto_affixes", "Automatic affixes", "Built-in mods of class items and some bases roll their max (affix tiers above apply).", on(true)),
+    f("perfect", "property_groups", "Property groups", "Random property groups (propertygroups.txt, used by some newer items) roll their max.", on(true)),
+    // ---- item level
+    f("item_level", "enabled", "Item level", "Shows the item level in the item name, e.g. \"Mancatcher (82)\" (port of Show Item Level). Display only, drops unchanged.", on(true)),
+    f("item_level", "weapons", "Weapons", "Weapons show their item level (throwing potions excluded).", on(true)),
+    f("item_level", "armor", "Armor", "Body armor, helms, shields, gloves, boots and belts show their item level.", on(true)),
+    f("item_level", "jewelry", "Rings & amulets", "Rings and amulets show their item level.", on(true)),
+    f("item_level", "charms", "Charms", "Small, large and grand charms show their item level.", on(true)),
+    f("item_level", "jewels", "Jewels", "Jewels show their item level (ilvl 85+ unique jewels are Rainbow Facets).", on(true)),
 ];
 
 pub fn field(section: &str, key: &str) -> &'static Field {
@@ -128,6 +146,8 @@ pub const PARTS: &[(&str, &str)] = &[
     ("bosses", "Bosses"),
     ("mercs", "Mercs"),
     ("base_mf", "Base MF"),
+    ("perfect", "Perfect rolls"),
+    ("item_level", "Item level"),
 ];
 
 /// Built-in whole-mod presets: (name, description, [(section, key, value)]).
@@ -142,40 +162,44 @@ use PVal::*;
 pub const BUILTIN_PROFILES: &[BuiltinProfile] = &[
     BuiltinProfile {
         name: "SP (recommended)",
-        help: "Every part on at the sp preset: ~1 Ber per 12 h, uber keys 1 in 3 runs, each chase unique ~25 h. Base MF 100, merc revive 1/5.",
+        help: "Every part on at the sp preset: ~1 Ber per 12 h, uber keys 1 in 3 runs, each chase unique ~25 h. Base MF 100, merc revive 1/5, perfect rolls, item level shown.",
         values: &[
             ("runes", "enabled", B(true)), ("loot", "enabled", B(true)), ("uniques", "enabled", B(true)),
             ("bosses", "enabled", B(true)), ("mercs", "enabled", B(true)), ("base_mf", "enabled", B(true)),
+            ("perfect", "enabled", B(true)), ("item_level", "enabled", B(true)),
             ("mercs", "revive_cost_fraction", F(0.2)), ("base_mf", "magic_find", I(100)),
         ],
         presets: &[("runes", "sp"), ("loot", "sp"), ("uniques", "sp")],
     },
     BuiltinProfile {
         name: "Mild",
-        help: "Every part on at the mild preset: ~1 Ber per 40 h, each chase unique ~60 h. Base MF 50, merc revive 1/2.",
+        help: "Every part on at the mild preset: ~1 Ber per 40 h, each chase unique ~60 h. Base MF 50, merc revive 1/2, perfect rolls, item level shown.",
         values: &[
             ("runes", "enabled", B(true)), ("loot", "enabled", B(true)), ("uniques", "enabled", B(true)),
             ("bosses", "enabled", B(true)), ("mercs", "enabled", B(true)), ("base_mf", "enabled", B(true)),
+            ("perfect", "enabled", B(true)), ("item_level", "enabled", B(true)),
             ("mercs", "revive_cost_fraction", F(0.5)), ("base_mf", "magic_find", I(50)),
         ],
         presets: &[("runes", "mild"), ("loot", "mild"), ("uniques", "mild")],
     },
     BuiltinProfile {
         name: "Generous",
-        help: "Every part on at the generous preset: ~1 Ber per 6 h, each chase unique ~10 h. Base MF 200, merc revive 1/10.",
+        help: "Every part on at the generous preset: ~1 Ber per 6 h, each chase unique ~10 h. Base MF 200, merc revive 1/10, perfect rolls, item level shown.",
         values: &[
             ("runes", "enabled", B(true)), ("loot", "enabled", B(true)), ("uniques", "enabled", B(true)),
             ("bosses", "enabled", B(true)), ("mercs", "enabled", B(true)), ("base_mf", "enabled", B(true)),
+            ("perfect", "enabled", B(true)), ("item_level", "enabled", B(true)),
             ("mercs", "revive_cost_fraction", F(0.1)), ("base_mf", "magic_find", I(200)),
         ],
         presets: &[("runes", "generous"), ("loot", "generous"), ("uniques", "generous")],
     },
     BuiltinProfile {
         name: "QoL only",
-        help: "Drops stay vanilla (runes, loot, uniques, bosses off). Only cheap merc revive (1/5) and +100 base MF.",
+        help: "Drops stay vanilla (runes, loot, uniques, bosses, perfect rolls off). Only cheap merc revive (1/5), +100 base MF and item level in names.",
         values: &[
             ("runes", "enabled", B(false)), ("loot", "enabled", B(false)), ("uniques", "enabled", B(false)),
             ("bosses", "enabled", B(false)), ("mercs", "enabled", B(true)), ("base_mf", "enabled", B(true)),
+            ("perfect", "enabled", B(false)), ("item_level", "enabled", B(true)),
             ("mercs", "revive_cost_fraction", F(0.2)), ("base_mf", "magic_find", I(100)),
         ],
         presets: &[],
@@ -186,6 +210,7 @@ pub const BUILTIN_PROFILES: &[BuiltinProfile] = &[
         values: &[
             ("runes", "enabled", B(false)), ("loot", "enabled", B(false)), ("uniques", "enabled", B(false)),
             ("bosses", "enabled", B(false)), ("mercs", "enabled", B(false)), ("base_mf", "enabled", B(false)),
+            ("perfect", "enabled", B(false)), ("item_level", "enabled", B(false)),
         ],
         presets: &[],
     },
@@ -194,4 +219,29 @@ pub const BUILTIN_PROFILES: &[BuiltinProfile] = &[
 /// Display names of the chase uniques (CHASE in tools/uniques.py, built into the app).
 pub fn chase_uniques() -> Vec<String> {
     crate::build::uniques::CHASE.iter().map(|(n, _)| n.to_string()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parts_and_switches_match_the_build() {
+        for (section, _) in PARTS {
+            field(section, "enabled");
+        }
+        for k in crate::build::perfect::SWITCHES {
+            assert!(matches!(field("perfect", k).kind, Kind::Bool { default: true }), "perfect.{k}");
+        }
+        for k in crate::build::small::ITEM_LEVEL_SWITCHES {
+            assert!(matches!(field("item_level", k).kind, Kind::Bool { default: true }), "item_level.{k}");
+        }
+        match field("perfect", "affix_tiers").kind {
+            Kind::Choice { options, default } => {
+                assert_eq!(options, crate::build::perfect::TIERS);
+                assert_eq!(default, "perfect");
+            }
+            _ => panic!("affix_tiers is not a choice"),
+        }
+    }
 }
