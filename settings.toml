@@ -127,3 +127,22 @@ armor = true
 jewelry = true   # rings and amulets
 charms = true
 jewels = true
+
+
+[stash]
+# Bigger stash tabs: 16x13 instead of 10x10 (port of olegbl's Expanded Stash).
+# D2R can't add more tabs (the count is fixed in the game), so each tab gets bigger.
+# SAVE SAFETY: items in the extra space can be lost if the character is opened
+# without this part (vanilla game, or stash switched off). Empty the extra space
+# before turning it off, or use savepath = "SPTuned/" to keep the mod's saves apart.
+enabled = true
+# keep | merge
+#   keep   the Gems / Materials / Runes tabs stay as in 3.x, on the bigger panel
+#   merge  olegbl's layout: gems, runes and materials all on one page
+advanced_tabs = "keep"
+
+
+[cube]
+# Bigger Horadric Cube: 6x4 instead of 3x4 (port of olegbl's Expanded Cube).
+# Same save safety note as [stash]: empty the extra columns before turning it off.
+enabled = true

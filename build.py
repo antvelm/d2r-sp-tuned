@@ -8,7 +8,7 @@
 Always starts from the vanilla tables, applies the enabled parts in memory
 (runes -> loot -> uniques -> bosses on treasureclassex.txt, bosses on monstats.txt, mercs on
 hireling.txt, base MF on itemratio.txt, perfect rolls on the item/affix tables, item level on
-weapons/armor/misc.txt) and writes both table sets the game ships: excel/ (with the
+weapons/armor/misc.txt, stash / cube on inventory.txt and the UI layouts + sprites) and writes both table sets the game ships: excel/ (with the
 3.x expansion) and excel/base/. Files of disabled parts are removed from the
 mod folder so the game falls back to vanilla for them.
 """
@@ -26,6 +26,7 @@ import itemlevel  # noqa: E402
 import mercs  # noqa: E402
 import perfect  # noqa: E402
 import runes  # noqa: E402
+import stash  # noqa: E402
 import uniques  # noqa: E402
 from tables import (read_table, write_table, write_modinfo,  # noqa: E402
                     game_version, read_version, write_version)
@@ -33,7 +34,7 @@ from tables import (read_table, write_table, write_modinfo,  # noqa: E402
 TABLE_SETS = ("", "base")
 MANAGED = ("treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states",
            "setitems", "magicprefix", "magicsuffix", "automagic", "qualityitems", "runes", "cubemain",
-           "propertygroups", "weapons", "armor", "misc")
+           "propertygroups", "weapons", "armor", "misc", "inventory")
 LOOT_KEYS = ("uber_keys_mult", "ancient_statue_mult", "sunder_mult", "sunder_even_types",
              "essence_mult", "jewelry_mult", "jewelry_unique_mod", "jewelry_set_mod",
              "chase_jewelry_rarity")
@@ -87,6 +88,13 @@ def perfect_params(cfg):
 
 def item_level_params(cfg):
     return {k: bool(cfg.get(k, True)) for k in itemlevel.SWITCHES}
+
+
+def stash_params(cfg):
+    tabs = str(cfg.get("advanced_tabs", "keep")).lower()
+    if tabs not in stash.TAB_MODES:
+        sys.exit(f"settings: stash.advanced_tabs must be keep | merge, not {tabs!r}")
+    return tabs
 
 
 def extracted_version(excel):
@@ -147,11 +155,11 @@ def main():
         bar = "!" * 78
         for line in (bar, "WARNING: " + line_ref, bar):
             print(line)
-    R, L, U, B, M, F, P, I = (s.get(k, {}) for k in ("runes", "loot", "uniques", "bosses", "mercs", "base_mf",
-                                                    "perfect", "item_level"))
+    R, L, U, B, M, F, P, I, S, C = (s.get(k, {}) for k in ("runes", "loot", "uniques", "bosses", "mercs", "base_mf",
+                                                          "perfect", "item_level", "stash", "cube"))
     on = {k: bool(v.get("enabled", False)) for k, v in
           (("runes", R), ("loot", L), ("uniques", U), ("bosses", B), ("mercs", M), ("base_mf", F),
-           ("perfect", P), ("item_level", I))}
+           ("perfect", P), ("item_level", I), ("stash", S), ("cube", C))}
     mf = int(F.get("magic_find", 100))
     mf_mode = str(F.get("mode", "additive")).lower()
     if mf_mode not in ("additive", "table"):
@@ -177,6 +185,15 @@ def main():
     if on["item_level"]:
         ip = item_level_params(I)
         print("  item level: " + ", ".join(k for k in itemlevel.SWITCHES if ip[k]))
+    tabs = stash_params(S)
+    if on["stash"]:
+        print(f"  stash: {stash.STASH_GRID[0]}x{stash.STASH_GRID[1]} tabs, advanced tabs {tabs}")
+    if on["cube"]:
+        print(f"  cube: {stash.CUBE_GRID_X}x4")
+    if (on["stash"] or on["cube"]) and s.get("savepath", "../") == "../":
+        print("  WARNING: stash/cube use your normal saves (savepath \"../\"). Items in the extra space can be lost "
+              "if those characters are opened without this part (vanilla game, or the part switched off). "
+              "Empty the extra space first, or use savepath \"SPTuned/\".")
 
     for sub in TABLE_SETS:
         src = os.path.join(excel, sub)
@@ -240,6 +257,11 @@ def main():
             for line in itemlevel.apply(it, ip):
                 print(f"  excel/{sub}: item level {line}")
             out.update(it)
+        if on["stash"] or on["cube"]:
+            inv = read_table(os.path.join(src, "inventory.txt"))
+            log = stash.apply_inventory(inv, on["stash"], on["cube"])
+            print(f"  excel/{sub}: stash/cube -> {len(log)} grids bigger")
+            out["inventory"] = inv
 
         if a.dry_run:
             continue
@@ -255,9 +277,28 @@ def main():
                         os.remove(stale)
                         print(f"  removed {stale}")
 
+    data_root = os.path.dirname(os.path.dirname(os.path.abspath(excel)))   # reference/data
+    ui = {}
+    if on["stash"] or on["cube"]:
+        for k, v in stash.layouts(data_root, on["stash"], tabs, on["cube"]).items():
+            ui["global/ui/layouts/" + k] = v
+        for k, v in stash.sprites(data_root, on["stash"], tabs, on["cube"]).items():
+            ui["hd/" + k] = v
+        print(f"  ui: {sum(k.endswith('.json') for k in ui)} layouts, {sum(k.endswith('.sprite') for k in ui)} sprites")
     if a.dry_run:
         print("dry run: nothing written")
         return
+    managed_ui = (["global/ui/layouts/" + k for k in stash.managed_layouts()]
+                  + ["hd/" + k for k in stash.managed_sprites()])
+    for k in managed_ui:
+        path = os.path.join(mpq, "data", *k.split("/"))
+        if k in ui:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(ui[k])
+        elif os.path.exists(path):
+            os.remove(path)
+            print(f"  removed {path}")
     write_modinfo(mpq, name, s.get("savepath", "../"))
     # D2R 3.x compares a mod's data/global/dataversionbuild.txt with the game's and
     # warns "Data version mismatch ... Detected data version: unknown" without it.

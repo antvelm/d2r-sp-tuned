@@ -13,7 +13,7 @@ fn set(d: &mut DocumentMut, s: &str, k: &str, v: toml_edit::Item) {
 }
 
 fn all(d: &mut DocumentMut, on: bool) {
-    for s in ["runes", "loot", "uniques", "bosses", "mercs", "base_mf", "perfect", "item_level"] {
+    for s in ["runes", "loot", "uniques", "bosses", "mercs", "base_mf", "perfect", "item_level", "stash", "cube"] {
         set(d, s, "enabled", value(on));
     }
 }
@@ -131,6 +131,33 @@ const VARIANTS: &[(&str, Edit)] = &[
             set(d, "perfect", k, value(false));
         }
         set(d, "perfect", "unique", value(true));
+    }),
+    ("stash keep + cube", |d| {
+        all(d, false);
+        set(d, "stash", "enabled", value(true));
+        set(d, "stash", "advanced_tabs", value("keep"));
+        set(d, "cube", "enabled", value(true));
+    }),
+    ("stash merge + cube", |d| {
+        all(d, false);
+        set(d, "stash", "enabled", value(true));
+        set(d, "stash", "advanced_tabs", value("Merge"));
+        set(d, "cube", "enabled", value(true));
+    }),
+    ("stash merge only", |d| {
+        all(d, false);
+        set(d, "stash", "enabled", value(true));
+        set(d, "stash", "advanced_tabs", value("merge"));
+    }),
+    ("stash keep only", |d| {
+        all(d, false);
+        set(d, "stash", "enabled", value(true));
+        set(d, "stash", "advanced_tabs", value("keep"));
+    }),
+    ("cube only + item level", |d| {
+        all(d, false);
+        set(d, "cube", "enabled", value(true));
+        set(d, "item_level", "enabled", value(true));
     }),
     ("mod off", |d| all(d, false)),
 ];

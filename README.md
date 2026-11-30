@@ -12,10 +12,12 @@
 | **Base MF** | Every character gets +100% Magic Find on top of what they wear, so you wear your strongest gear instead of MF gear. | on, `100`, additive |
 | **Perfect rolls** | Every property on a new unique, set, magic, rare, superior, runeword or crafted item rolls its maximum (Godly armor always +200% defense), and an item only gets the best affix tier its level allows. Items you already have keep their rolls. Port of olegbl's [Perfect Drops](https://www.nexusmods.com/diablo2resurrected/mods/182). | on, `perfect` tiers |
 | **Item level** | Item names show the item level, e.g. "Mancatcher (82)": weapons, armor, rings, amulets, charms, jewels. Display only. Port of olegbl's [Show Item Level](https://www.nexusmods.com/diablo2resurrected/mods/174). | on |
+| **Bigger stash** | Every stash tab (personal and shared) holds 16x13 instead of 10x10. D2R can't add more tabs (a PlugY-style 1000-page stash isn't possible: the tab count is fixed in the game itself), so each tab gets bigger. The 3.x Gems / Materials / Runes tabs stay. Port of olegbl's [Expanded Stash](https://www.nexusmods.com/diablo2resurrected/mods/173). See [save safety](#stash--cube-and-your-saves). | on, `keep` tabs |
+| **Bigger cube** | The Horadric Cube holds 6x4 instead of 3x4. Port of olegbl's [Expanded Cube](https://www.nexusmods.com/diablo2resurrected/mods/189). | on |
 
 **Tuner app:** [tuner/](tuner/README.md) is a settings app for the Steam Deck (fullscreen, controller) and Windows (.exe): toggle parts, switch presets, save profiles, edit custom values and build the mod without touching `settings.toml` by hand. It needs no Python: the build is built in. Ready to run: `bin/sptuned-tuner` (Steam Deck / Linux), `bin/sptuned-tuner.exe` (Windows).
 
-**All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot, Uniques and Perfect rolls pages. Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
+**All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot, Uniques and Perfect rolls pages, and a card per part (stash and cube included). Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
 
 **Rune design with all the numbers:** [docs/rune-proposal.html](docs/rune-proposal.html). Download it and open it in a browser; GitHub shows HTML as source.
 
@@ -41,8 +43,8 @@ Requirements: Python 3.11+ and a built [CascLib](https://github.com/ladislav-zez
 - Linux / Steam Deck: `libcasc.so` (`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 && cmake --build build -j`). On SteamOS, build inside a distrobox, since the system has no compiler. Pass the `.so` as `--dll`, and point `game_dir` at the D2R folder inside the Proton prefix.
 
 ```powershell
-# 1. Extract the vanilla data tables from your own install (read-only)
-python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --out reference
+# 1. Extract the vanilla data tables, stash/cube UI layouts and stash tab art from your own install (read-only)
+python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --filter "ui/layouts/" --filter "additionalstash/" --out reference
 
 # 2. Edit settings.toml (game_dir = your install, which parts are on, presets)
 
@@ -57,7 +59,7 @@ Then in the Battle.net launcher: Diablo II: Resurrected → ⚙ → Game Setting
 **After a game patch.** The mod ships full copies of the tables it changes, so until you rebuild, the game plays with the old ones: new items, monsters or drop fixes from the patch stay hidden. Re-extract, then rebuild:
 
 ```powershell
-python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --out reference
+python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --filter "ui/layouts/" --filter "additionalstash/" --out reference
 python build.py
 ```
 
@@ -106,6 +108,13 @@ revive_cost_fraction = 0.2    # 1.0 = vanilla
 enabled = true
 mode = "additive"             # additive: +MF added to worn MF | table: drop odds rewritten, multiplies
 magic_find = 100              # built-in MF for every character
+
+[stash]
+enabled = true
+advanced_tabs = "keep"        # keep: Gems / Materials / Runes tabs as in 3.x | merge: all three on one page
+
+[cube]
+enabled = true
 ```
 
 | Rune preset | Rune share ×F | Curve q | Ber (farming) | Ber (Hell Baal, with Bosses on) |
@@ -169,6 +178,16 @@ The game rolls each item's quality from `itemratio.txt` and divides the odds by 
 **Mercs** (`hireling.txt`)
 Revive price = multiplier ÷ divisor scaling, capped at max. Setting divisor 2 → 10 and max 50,000 → 10,000 makes every revive one fifth of vanilla. Automatic revival isn't something these data tables can express.
 
+**Bigger stash** (`inventory.txt`, UI layouts, sprites)
+`Bank Page 1/2` and `Big Bank Page 1/2` get a 16x13 grid, and the stash layouts (`bankoriginallayouthd.json`, `bankexpansionlayouthd.json`, their `controller/` versions, `_profilehd.json`, `_profilelv.json`, `controller/controlleroverlayhd.json`) get olegbl's wider panel for both the keyboard and the controller UI. The panel art is olegbl's (MIT, `assets/olegbl/`, zlib-compressed; `tools/make_stash_assets.py` repacks it). With `advanced_tabs = "keep"` the Gems, Materials and Runes tabs keep their 3.x slots; the build puts the game's own tab art (extracted from your install) on the wider panel and moves the slots with it. `merge` is olegbl's layout: everything from the three tabs on one page, and only the Materials tab is shown.
+
+**Bigger cube** (`inventory.txt`, `horadriccubelayouthd.json`, `bankexpansionlayouthd.json`, sprites)
+`Transmogrify Box` grids become 6x4; the cube panel and the cube inside the 3.x stash get olegbl's wide cube art.
+
+### Stash / cube and your saves
+
+Items you put in the extra space live outside the vanilla 10x10 stash (or 3x4 cube). If such a character or shared stash is opened without the part (the vanilla game, or SPTuned with `[stash]` / `[cube]` off), the game can drop or delete them. With `savepath = "../"` the mod uses your normal offline saves, so the build prints a warning, and the tuner shows one. Before turning a part off or playing those saves without the mod, move everything out of the extra space. To keep the mod's saves apart from the start, set `savepath = "SPTuned/"`.
+
 Both table sets the game ships are written: `excel/` (with the 3.x expansion) and `excel/base/`.
 
 ## Repository layout
@@ -191,6 +210,10 @@ Both table sets the game ships are written: `excel/` (with the 3.x expansion) an
 | `tools/make_uniques_page.py` | Regenerates `docs/uniques-proposal.html` and `docs/uniques-index.html` |
 | `tools/perfect.py` | Perfect rolls part |
 | `tools/itemlevel.py` | Item level part |
+| `tools/stash.py` | Bigger stash and bigger cube parts (layouts, sprite compositing) |
+| `tools/ljson.py` | Reads D2R's lenient JSON layouts (comments, trailing commas) and writes them back |
+| `tools/make_stash_assets.py` | One-time: packs olegbl's stash/cube sprites into `assets/olegbl/` |
+| `assets/olegbl/` | olegbl's stash/cube panel sprites (MIT, see its LICENSE) |
 | `tools/make_perfect_page.py` | Regenerates `docs/perfect-rolls.html` and `docs/perfect-index.html` |
 | `tools/site_nav.py` | Shared nav bar for every page; run it to regenerate the hub `docs/index.html` (and `docs/hub-index.html`) |
 

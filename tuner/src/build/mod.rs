@@ -2,10 +2,12 @@
 //! Output is byte-for-byte what `python build.py` writes (checked with `--parity`).
 
 mod bosses;
+mod ljson;
 mod loot;
 pub mod perfect;
 mod runes;
 pub mod small;
+pub mod stash;
 mod table;
 mod tccalc;
 pub mod parity;
@@ -17,10 +19,10 @@ use table::*;
 use toml_edit::{DocumentMut, Item};
 
 const TABLE_SETS: [&str; 2] = ["", "base"];
-const MANAGED: [&str; 18] = [
+const MANAGED: [&str; 19] = [
     "treasureclassex", "monstats", "hireling", "uniqueitems", "itemratio", "skills", "states",
     "setitems", "magicprefix", "magicsuffix", "automagic", "qualityitems", "runes", "cubemain",
-    "propertygroups", "weapons", "armor", "misc",
+    "propertygroups", "weapons", "armor", "misc", "inventory",
 ];
 
 pub type Log<'a> = &'a mut dyn FnMut(&str);
@@ -164,6 +166,18 @@ fn item_level_params(s: Option<&Item>) -> small::ItemLevelParams {
     small::ITEM_LEVEL_SWITCHES.map(|k| truthy(get(s, k), true))
 }
 
+fn stash_params(s: Option<&Item>) -> Res<String> {
+    let tabs = match get(s, "advanced_tabs") {
+        None => "keep".to_string(),
+        Some(i) => py_str(i),
+    }
+    .to_lowercase();
+    if !stash::TAB_MODES.contains(&tabs.as_str()) {
+        return Err(format!("settings: stash.advanced_tabs must be keep | merge, not '{tabs}'"));
+    }
+    Ok(tabs)
+}
+
 /// Python str() of a scalar settings value (enough for error messages).
 fn py_str(i: &Item) -> String {
     if let Some(s) = i.as_str() {
@@ -276,6 +290,7 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
     let (rs, ls, us, bs, ms, fs) =
         (section(d, "runes"), section(d, "loot"), section(d, "uniques"), section(d, "bosses"), section(d, "mercs"), section(d, "base_mf"));
     let (ps, is) = (section(d, "perfect"), section(d, "item_level"));
+    let (ss, cs) = (section(d, "stash"), section(d, "cube"));
     let mut on = [
         ("runes", truthy(get(rs, "enabled"), false)),
         ("loot", truthy(get(ls, "enabled"), false)),
@@ -285,6 +300,8 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
         ("base_mf", truthy(get(fs, "enabled"), false)),
         ("perfect", truthy(get(ps, "enabled"), false)),
         ("item_level", truthy(get(is, "enabled"), false)),
+        ("stash", truthy(get(ss, "enabled"), false)),
+        ("cube", truthy(get(cs, "enabled"), false)),
     ];
     let mf = as_int(get(fs, "magic_find"), 100);
     let mf_mode = as_str(get(fs, "mode"), "additive").to_lowercase();
@@ -331,6 +348,17 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
     if let Some(p) = &ip {
         let sw: Vec<&str> = small::ITEM_LEVEL_SWITCHES.iter().zip(p).filter(|(_, on)| **on).map(|(k, _)| *k).collect();
         log(&format!("  item level: {}", sw.join(", ")));
+    }
+    let tabs = stash_params(ss)?;
+    let (stash_on, cube_on) = (is_on("stash"), is_on("cube"));
+    if stash_on {
+        log(&format!("  stash: {}x{} tabs, advanced tabs {tabs}", stash::STASH_GRID.0, stash::STASH_GRID.1));
+    }
+    if cube_on {
+        log(&format!("  cube: {}x4", stash::CUBE_GRID_X));
+    }
+    if (stash_on || cube_on) && as_str(c.doc.get("savepath"), "../") == "../" {
+        log("  WARNING: stash/cube use your normal saves (savepath \"../\"). Items in the extra space can be lost if those characters are opened without this part (vanilla game, or the part switched off). Empty the extra space first, or use savepath \"SPTuned/\".");
     }
 
     for sub in TABLE_SETS {
@@ -430,6 +458,12 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
                 out.push((t, rows));
             }
         }
+        if stash_on || cube_on {
+            let mut inv = read_table(&src.join("inventory.txt"))?;
+            let l = stash::apply_inventory(&mut inv, stash_on, cube_on)?;
+            log(&format!("  excel/{sub}: stash/cube -> {} grids bigger", l.len()));
+            out.push(("inventory", inv));
+        }
 
         if opts.dry_run {
             continue;
@@ -454,9 +488,43 @@ pub fn run(root: &Path, settings: &Path, opts: Opts, log: Log) -> Res<()> {
         }
     }
 
+    let data_root = std::path::absolute(&c.excel).unwrap_or(c.excel.clone());
+    let data_root = data_root.parent().and_then(Path::parent).map(Path::to_path_buf).unwrap_or_default();
+    let mut ui: Vec<(String, Vec<u8>)> = Vec::new();
+    if stash_on || cube_on {
+        for (k, v) in stash::layouts(&data_root, stash_on, &tabs, cube_on)? {
+            ui.push((format!("global/ui/layouts/{k}"), v));
+        }
+        let assets = c.root.join("assets").join("olegbl");
+        for (k, v) in stash::sprites(&assets, &data_root, stash_on, &tabs, cube_on)? {
+            ui.push((format!("hd/{k}"), v));
+        }
+        log(&format!(
+            "  ui: {} layouts, {} sprites",
+            ui.iter().filter(|(k, _)| k.ends_with(".json")).count(),
+            ui.iter().filter(|(k, _)| k.ends_with(".sprite")).count()
+        ));
+    }
     if opts.dry_run {
         log("dry run: nothing written");
         return Ok(());
+    }
+    let managed_ui: Vec<String> = stash::managed_layouts()
+        .iter()
+        .map(|k| format!("global/ui/layouts/{k}"))
+        .chain(stash::managed_sprites().iter().map(|k| format!("hd/{k}")))
+        .collect();
+    for k in &managed_ui {
+        let path = k.split('/').fold(mpq.join("data"), |p, s| p.join(s));
+        if let Some((_, v)) = ui.iter().find(|(n, _)| n == k) {
+            if let Some(d) = path.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("can't create {}: {e}", d.display()))?;
+            }
+            std::fs::write(&path, v).map_err(|e| format!("can't write {}: {e}", path.display()))?;
+        } else if path.exists() {
+            std::fs::remove_file(&path).map_err(|e| format!("can't remove {}: {e}", path.display()))?;
+            log(&format!("  removed {}", path.display()));
+        }
     }
     write_modinfo(&mpq, &c.name, &as_str(c.doc.get("savepath"), "../"))?;
     let dvb = c.root.join("reference").join("data").join("global").join("dataversionbuild.txt");

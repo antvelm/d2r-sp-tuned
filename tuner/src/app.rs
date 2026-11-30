@@ -39,7 +39,7 @@ const TABS: &[(Tab, &str)] = &[
     (Tab::Loot, "Loot"),
     (Tab::Uniques, "Uniques"),
     (Tab::Items, "Items"),
-    (Tab::Other, "Bosses · Mercs · MF"),
+    (Tab::Other, "Bosses · Mercs · MF · Stash"),
     (Tab::Profiles, "Presets"),
     (Tab::Build, "Build"),
     (Tab::Setup, "Setup"),
@@ -242,6 +242,9 @@ impl TunerApp {
         }
         let st = self.status();
         let s = self.settings.as_ref().unwrap();
+        let save_risk = (s.get_bool(schema::field("stash", "enabled")) || s.get_bool(schema::field("cube", "enabled")))
+            && s.get_str(schema::field("", "savepath")) == "../";
+        const SAVE_RISK: &str = "Bigger stash/cube use your normal saves (Save folder \"../\"): items in the extra space can be lost if those characters are opened in the vanilla game or with the part off. Empty it first, or set Save folder to SPTuned/.";
         let part_fields = |r: &mut Vec<Row>, section: &str| {
             for f in schema::FIELDS.iter().filter(|f| f.section == section) {
                 r.push(Row::Field(f));
@@ -263,6 +266,9 @@ impl TunerApp {
                 }
                 for (ok, line) in &self.version_lines {
                     r.push(Row::Info(line.clone(), if *ok { GOOD } else { WARN }));
+                }
+                if save_risk {
+                    r.push(Row::Info(SAVE_RISK.into(), BAD));
                 }
                 r.push(Row::Header("Parts".into()));
                 for (section, _) in schema::PARTS {
@@ -306,6 +312,12 @@ impl TunerApp {
                 part_fields(&mut r, "mercs");
                 r.push(Row::Header("Base Magic Find".into()));
                 part_fields(&mut r, "base_mf");
+                r.push(Row::Header("Stash & cube".into()));
+                if save_risk {
+                    r.push(Row::Info(SAVE_RISK.into(), BAD));
+                }
+                part_fields(&mut r, "stash");
+                part_fields(&mut r, "cube");
             }
             Tab::Profiles => {
                 r.push(Row::Header("Whole-mod presets (sets every part)".into()));

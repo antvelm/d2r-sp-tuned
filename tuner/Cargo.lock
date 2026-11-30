@@ -2142,6 +2142,7 @@ dependencies = [
  "egui",
  "gilrs",
  "libloading",
+ "miniz_oxide 0.8.9",
  "toml_edit",
 ]
 

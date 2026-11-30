@@ -97,6 +97,10 @@ pub const FIELDS: &[Field] = &[
     f("item_level", "jewelry", "Rings & amulets", "Rings and amulets show their item level.", on(true)),
     f("item_level", "charms", "Charms", "Small, large and grand charms show their item level.", on(true)),
     f("item_level", "jewels", "Jewels", "Jewels show their item level (ilvl 85+ unique jewels are Rainbow Facets).", on(true)),
+    // ---- stash / cube
+    f("stash", "enabled", "Bigger stash", "Every stash tab is 16x13 instead of 10x10 (port of Expanded Stash; D2R can't add more tabs). Items in the extra space can be lost if the save is opened without it: empty that space before turning it off.", on(true)),
+    f("stash", "advanced_tabs", "Gems/Materials/Runes", "keep: the three 3.x tabs stay as they are, on the bigger panel. merge: olegbl's layout, all three on one page.", Kind::Choice { options: &["keep", "merge"], default: "keep" }),
+    f("cube", "enabled", "Bigger cube", "Horadric Cube is 6x4 instead of 3x4 (port of Expanded Cube). Empty the extra columns before turning it off.", on(true)),
 ];
 
 pub fn field(section: &str, key: &str) -> &'static Field {
@@ -148,6 +152,8 @@ pub const PARTS: &[(&str, &str)] = &[
     ("base_mf", "Base MF"),
     ("perfect", "Perfect rolls"),
     ("item_level", "Item level"),
+    ("stash", "Bigger stash"),
+    ("cube", "Bigger cube"),
 ];
 
 /// Built-in whole-mod presets: (name, description, [(section, key, value)]).
@@ -206,11 +212,12 @@ pub const BUILTIN_PROFILES: &[BuiltinProfile] = &[
     },
     BuiltinProfile {
         name: "Mod off (vanilla)",
-        help: "Every part disabled. Building removes all changed tables, so the mod plays exactly like vanilla.",
+        help: "Every part disabled. Building removes all changed tables, so the mod plays exactly like vanilla. Empty the extra stash and cube space first.",
         values: &[
             ("runes", "enabled", B(false)), ("loot", "enabled", B(false)), ("uniques", "enabled", B(false)),
             ("bosses", "enabled", B(false)), ("mercs", "enabled", B(false)), ("base_mf", "enabled", B(false)),
             ("perfect", "enabled", B(false)), ("item_level", "enabled", B(false)),
+            ("stash", "enabled", B(false)), ("cube", "enabled", B(false)),
         ],
         presets: &[],
     },
