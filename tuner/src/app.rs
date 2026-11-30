@@ -1203,8 +1203,12 @@ impl eframe::App for TunerApp {
             .frame(egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(14, 10)))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("SPTuned Tuner").size(24.0).strong().color(ACCENT));
-                    ui.add_space(16.0);
+                    // the title only fits next to all tabs and the "unsaved" badge on wide windows
+                    // (the Deck's desktop-mode window is ~800 px)
+                    if ui.available_width() >= 1120.0 {
+                        ui.label(RichText::new("SPTuned Tuner").size(24.0).strong().color(ACCENT));
+                        ui.add_space(16.0);
+                    }
                     keycap(ui, if self.input.last_was_pad { "LT" } else { "Q" }, "");
                     let pill = ui.painter().add(egui::Shape::Noop);
                     let mut sel_rect = None;
