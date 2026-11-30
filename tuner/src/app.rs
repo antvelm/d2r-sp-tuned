@@ -970,6 +970,15 @@ impl TunerApp {
         };
         let zoom = base * self.ui_scale as f32 / 100.0 / native;
         if (ctx.zoom_factor() - zoom).abs() > 0.005 {
+            // one line per change on stderr, to diagnose sizing reports from other machines
+            eprintln!(
+                "ui scale: native_ppp={native:.3} window_px={:.0}x{:.0} deck={} ui_scale={} base={base:.3} zoom {:.3} -> {zoom:.3}",
+                phys.x,
+                phys.y,
+                self.deck,
+                self.ui_scale,
+                ctx.zoom_factor()
+            );
             ctx.set_zoom_factor(zoom);
         }
     }
