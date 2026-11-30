@@ -12,7 +12,7 @@
 | **Base MF** | Every character gets +100% Magic Find on top of what they wear, so you wear your strongest gear instead of MF gear. | on, `100`, additive |
 | **Perfect rolls** | Every property on a new unique, set, magic, rare, superior, runeword or crafted item rolls its maximum (Godly armor always +200% defense), and an item only gets the best affix tier its level allows. Items you already have keep their rolls. Port of olegbl's [Perfect Drops](https://www.nexusmods.com/diablo2resurrected/mods/182). | on, `perfect` tiers |
 | **Item level** | Item names show the item level, e.g. "Mancatcher (82)": weapons, armor, rings, amulets, charms, jewels. Display only. Port of olegbl's [Show Item Level](https://www.nexusmods.com/diablo2resurrected/mods/174). | on |
-| **Bigger stash** | Every stash tab (personal and shared) holds 16x13 instead of 10x10. D2R can't add more tabs (a PlugY-style 1000-page stash isn't possible: the tab count is fixed in the game itself), so each tab gets bigger. The 3.x Gems / Materials / Runes tabs stay. Port of olegbl's [Expanded Stash](https://www.nexusmods.com/diablo2resurrected/mods/173). See [save safety](#stash--cube-and-your-saves). | on, `keep` tabs |
+| **Bigger stash** | Every stash tab (personal and shared) holds 16x13 instead of 10x10. D2R can't add more tabs (a PlugY-style 1000-page stash isn't possible: the tab count is fixed in the game itself), so each tab gets bigger. Gems, materials and runes share one page, as in olegbl's mod (`advanced_tabs = "keep"` keeps the three 3.x tabs). Port of olegbl's [Expanded Stash](https://www.nexusmods.com/diablo2resurrected/mods/173). See [save safety](#stash--cube-and-your-saves). | on, `merge` tabs |
 | **Bigger cube** | The Horadric Cube holds 6x4 instead of 3x4. Port of olegbl's [Expanded Cube](https://www.nexusmods.com/diablo2resurrected/mods/189). | on |
 
 **Tuner app:** [tuner/](tuner/README.md) is a settings app for the Steam Deck (fullscreen, controller) and Windows (.exe): toggle parts, switch presets, save profiles, edit custom values and build the mod without touching `settings.toml` by hand. It needs no Python: the build is built in. Ready to run: `bin/sptuned-tuner` (Steam Deck / Linux), `bin/sptuned-tuner.exe` (Windows).
@@ -111,7 +111,7 @@ magic_find = 100              # built-in MF for every character
 
 [stash]
 enabled = true
-advanced_tabs = "keep"        # keep: Gems / Materials / Runes tabs as in 3.x | merge: all three on one page
+advanced_tabs = "merge"       # merge: gems, runes and materials on one page | keep: the three 3.x tabs
 
 [cube]
 enabled = true
@@ -179,7 +179,7 @@ The game rolls each item's quality from `itemratio.txt` and divides the odds by 
 Revive price = multiplier ÷ divisor scaling, capped at max. Setting divisor 2 → 10 and max 50,000 → 10,000 makes every revive one fifth of vanilla. Automatic revival isn't something these data tables can express.
 
 **Bigger stash** (`inventory.txt`, UI layouts, sprites)
-`Bank Page 1/2` and `Big Bank Page 1/2` get a 16x13 grid, and the stash layouts (`bankoriginallayouthd.json`, `bankexpansionlayouthd.json`, their `controller/` versions, `_profilehd.json`, `_profilelv.json`, `controller/controlleroverlayhd.json`) get olegbl's wider panel for both the keyboard and the controller UI. The panel art is olegbl's (MIT, `assets/olegbl/`, zlib-compressed; `tools/make_stash_assets.py` repacks it). With `advanced_tabs = "keep"` the Gems, Materials and Runes tabs keep their 3.x slots; the build puts the game's own tab art (extracted from your install) on the wider panel and moves the slots with it. `merge` is olegbl's layout: everything from the three tabs on one page, and only the Materials tab is shown.
+`Bank Page 1/2` and `Big Bank Page 1/2` get a 16x13 grid, and the stash layouts (`bankoriginallayouthd.json`, `bankexpansionlayouthd.json`, their `controller/` versions, `_profilehd.json`, `_profilelv.json`, `controller/controlleroverlayhd.json`) get olegbl's wider panel for both the keyboard and the controller UI. The panel art is olegbl's (MIT, `assets/olegbl/`, zlib-compressed; `tools/make_stash_assets.py` repacks it). With `advanced_tabs = "merge"` (the default, olegbl's layout) everything from the three tabs is on one page, and only the Materials tab is shown. With `keep` the Gems, Materials and Runes tabs keep their 3.x slots; the build puts the game's own tab art (extracted from your install) on the wider panel and moves the slots with it.
 
 **Bigger cube** (`inventory.txt`, `horadriccubelayouthd.json`, `bankexpansionlayouthd.json`, sprites)
 `Transmogrify Box` grids become 6x4; the cube panel and the cube inside the 3.x stash get olegbl's wide cube art.

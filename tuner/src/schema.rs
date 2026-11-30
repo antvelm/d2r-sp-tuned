@@ -99,7 +99,7 @@ pub const FIELDS: &[Field] = &[
     f("item_level", "jewels", "Jewels", "Jewels show their item level (ilvl 85+ unique jewels are Rainbow Facets).", on(true)),
     // ---- stash / cube
     f("stash", "enabled", "Bigger stash", "Every stash tab is 16x13 instead of 10x10 (port of Expanded Stash; D2R can't add more tabs). Items in the extra space can be lost if the save is opened without it: empty that space before turning it off.", on(true)),
-    f("stash", "advanced_tabs", "Gems/Materials/Runes", "keep: the three 3.x tabs stay as they are, on the bigger panel. merge: olegbl's layout, all three on one page.", Kind::Choice { options: &["keep", "merge"], default: "keep" }),
+    f("stash", "advanced_tabs", "Gems/Materials/Runes", "merge: olegbl's layout, all three on one page. keep: the three 3.x tabs stay as they are, on the bigger panel.", Kind::Choice { options: &["merge", "keep"], default: "merge" }),
     f("cube", "enabled", "Bigger cube", "Horadric Cube is 6x4 instead of 3x4 (port of Expanded Cube). Empty the extra columns before turning it off.", on(true)),
 ];
 

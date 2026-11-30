@@ -168,7 +168,7 @@ fn item_level_params(s: Option<&Item>) -> small::ItemLevelParams {
 
 fn stash_params(s: Option<&Item>) -> Res<String> {
     let tabs = match get(s, "advanced_tabs") {
-        None => "keep".to_string(),
+        None => "merge".to_string(),
         Some(i) => py_str(i),
     }
     .to_lowercase();

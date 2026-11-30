@@ -91,7 +91,7 @@ def item_level_params(cfg):
 
 
 def stash_params(cfg):
-    tabs = str(cfg.get("advanced_tabs", "keep")).lower()
+    tabs = str(cfg.get("advanced_tabs", "merge")).lower()
     if tabs not in stash.TAB_MODES:
         sys.exit(f"settings: stash.advanced_tabs must be keep | merge, not {tabs!r}")
     return tabs

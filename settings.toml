@@ -136,10 +136,10 @@ jewels = true
 # without this part (vanilla game, or stash switched off). Empty the extra space
 # before turning it off, or use savepath = "SPTuned/" to keep the mod's saves apart.
 enabled = true
-# keep | merge
+# merge | keep
+#   merge  olegbl's layout: gems, runes and materials all on one page (default)
 #   keep   the Gems / Materials / Runes tabs stay as in 3.x, on the bigger panel
-#   merge  olegbl's layout: gems, runes and materials all on one page
-advanced_tabs = "keep"
+advanced_tabs = "merge"
 
 
 [cube]
