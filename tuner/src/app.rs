@@ -980,6 +980,9 @@ impl TunerApp {
                 ctx.zoom_factor()
             );
             ctx.set_zoom_factor(zoom);
+            // the new zoom only shows on the next frame, and an idle window doesn't repaint
+            // by itself: without this the first (zoom 1.0) frame stays on screen
+            ctx.request_repaint();
         }
     }
 }
