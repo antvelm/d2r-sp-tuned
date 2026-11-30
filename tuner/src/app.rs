@@ -39,7 +39,7 @@ const TABS: &[(Tab, &str)] = &[
     (Tab::Loot, "Loot"),
     (Tab::Uniques, "Uniques"),
     (Tab::Items, "Items"),
-    (Tab::Other, "Bosses · Mercs · MF · Stash"),
+    (Tab::Other, "Bosses · Mercs · MF"),
     (Tab::Profiles, "Presets"),
     (Tab::Build, "Build"),
     (Tab::Setup, "Setup"),
@@ -304,6 +304,12 @@ impl TunerApp {
                 part_fields(&mut r, "perfect");
                 r.push(Row::Header("Item level".into()));
                 part_fields(&mut r, "item_level");
+                r.push(Row::Header("Stash & cube".into()));
+                if save_risk {
+                    r.push(Row::Info(SAVE_RISK.into(), BAD));
+                }
+                part_fields(&mut r, "stash");
+                part_fields(&mut r, "cube");
             }
             Tab::Other => {
                 r.push(Row::Header("Bosses".into()));
@@ -312,12 +318,6 @@ impl TunerApp {
                 part_fields(&mut r, "mercs");
                 r.push(Row::Header("Base Magic Find".into()));
                 part_fields(&mut r, "base_mf");
-                r.push(Row::Header("Stash & cube".into()));
-                if save_risk {
-                    r.push(Row::Info(SAVE_RISK.into(), BAD));
-                }
-                part_fields(&mut r, "stash");
-                part_fields(&mut r, "cube");
             }
             Tab::Profiles => {
                 r.push(Row::Header("Whole-mod presets (sets every part)".into()));

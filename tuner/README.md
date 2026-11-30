@@ -12,7 +12,7 @@ Ready-built in the repo: [`bin/sptuned-tuner`](../bin/) (Linux / Steam Deck) and
 | Tab | |
 |---|---|
 | Overview | Every part on/off and its preset at a glance, plus warnings (game folder missing, vanilla tables missing, mod older than the game, bigger stash/cube on shared saves). |
-| Runes / Loot / Uniques / Items / Bosses · Mercs · MF · Stash | Every setting. Changing a "custom only" value switches that part to `custom`, starting from the preset's numbers. |
+| Runes / Loot / Uniques / Items (perfect rolls, item level, stash, cube) / Bosses · Mercs · MF | Every setting. Changing a "custom only" value switches that part to `custom`, starting from the preset's numbers. |
 | Uniques | Toggle each of the 63 chase uniques in or out (writes `uniques.exclude`). |
 | Presets | One press sets the whole mod: SP (recommended), Mild, Generous, QoL only, Mod off. Save your current setup as a named profile (`profiles/<name>.toml`), load or delete it later. Profiles hold the parts only, not the game folder, so they work on PC and Deck alike. |
 | Build | Save & build, dry run, version check, open mod folder, save only, revert, undo last save. Shows the build output. |
