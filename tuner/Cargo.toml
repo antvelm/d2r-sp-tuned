@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+# .d2i shared stash reader/writer (MIT, licenses/d2s.txt); pinned, it edits save files
+d2s = "=0.1.1"
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 egui = "0.37"
 gilrs = "0.11"

@@ -176,18 +176,7 @@ pub fn detect_game_dirs() -> Vec<PathBuf> {
             push(PathBuf::from(base).join(SUB));
         }
     } else {
-        let mut libs = vec![
-            home.join(".local/share/Steam/steamapps"),
-            home.join(".steam/steam/steamapps"),
-        ];
-        for media in ["/run/media", "/run/media/deck", "/media"] {
-            if let Ok(rd) = std::fs::read_dir(media) {
-                for e in rd.flatten() {
-                    libs.push(e.path().join("steamapps"));
-                    libs.push(e.path().join("SteamLibrary/steamapps"));
-                }
-            }
-        }
+        let libs = steam_libs(&home);
         for lib in libs {
             if let Ok(rd) = std::fs::read_dir(lib.join("compatdata")) {
                 for e in rd.flatten() {
@@ -208,4 +197,50 @@ pub fn detect_game_dirs() -> Vec<PathBuf> {
         }
     }
     found
+}
+
+/// Steam library folders (`steamapps`) on the internal drive and on SD cards.
+fn steam_libs(home: &Path) -> Vec<PathBuf> {
+    let mut libs = vec![home.join(".local/share/Steam/steamapps"), home.join(".steam/steam/steamapps")];
+    for media in ["/run/media", "/run/media/deck", "/media"] {
+        if let Ok(rd) = std::fs::read_dir(media) {
+            for e in rd.flatten() {
+                libs.push(e.path().join("steamapps"));
+                libs.push(e.path().join("SteamLibrary/steamapps"));
+            }
+        }
+    }
+    libs
+}
+
+/// Every "Saved Games/Diablo II Resurrected" folder: the user's own on Windows, one per Proton/Wine prefix on Linux.
+pub fn save_dirs() -> Vec<PathBuf> {
+    const SAVES: &str = "Saved Games/Diablo II Resurrected";
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
+    if cfg!(windows) {
+        return vec![home.join(SAVES)];
+    }
+    let mut prefixes = vec![home.join(".wine")];
+    let mut parents: Vec<PathBuf> = steam_libs(&home).into_iter().map(|l| l.join("compatdata")).collect();
+    parents.extend([home.join("Games"), home.join("Games/Heroic/Prefixes")]);
+    for p in parents {
+        if let Ok(rd) = std::fs::read_dir(p) {
+            for e in rd.flatten() {
+                prefixes.push(e.path().join("pfx"));
+                prefixes.push(e.path());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for p in prefixes {
+        if let Ok(users) = std::fs::read_dir(p.join("drive_c/users")) {
+            // ~/.steam is a link to ~/.local/share/Steam: resolve, so nothing is listed twice
+            for d in users.flatten().filter_map(|u| u.path().join(SAVES).canonicalize().ok()) {
+                if !out.contains(&d) {
+                    out.push(d);
+                }
+            }
+        }
+    }
+    out
 }

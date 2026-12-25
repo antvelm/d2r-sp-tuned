@@ -12,10 +12,10 @@
 | **Base MF** | Every character gets +100% Magic Find on top of what they wear, so you wear your strongest gear instead of MF gear. | on, `100`, additive |
 | **Perfect rolls** | Every property on a new unique, set, magic, rare, superior, runeword or crafted item rolls its maximum (Godly armor always +200% defense), and an item only gets the best affix tier its level allows. Items you already have keep their rolls. Port of olegbl's [Perfect Drops](https://www.nexusmods.com/diablo2resurrected/mods/182). | on, `perfect` tiers |
 | **Item level** | Item names show the item level, e.g. "Mancatcher (82)": weapons, armor, rings, amulets, charms, jewels. Display only. Port of olegbl's [Show Item Level](https://www.nexusmods.com/diablo2resurrected/mods/174). | on |
-| **Bigger stash** | Every stash tab (personal and shared) holds 16x13 instead of 10x10. D2R can't add more tabs (a PlugY-style 1000-page stash isn't possible: the tab count is fixed in the game itself), so each tab gets bigger. Gems, materials and runes share one page, as in olegbl's mod (`advanced_tabs = "keep"` keeps the three 3.x tabs). Port of olegbl's [Expanded Stash](https://www.nexusmods.com/diablo2resurrected/mods/173). See [save safety](#stash--cube-and-your-saves). | on, `merge` tabs |
+| **Bigger stash** | Every stash tab (personal and shared) holds 16x13 instead of 10x10. A data mod can't add more tabs (PlugY-style extra pages need a loader that patches the running game), so each tab gets bigger. Gems, materials and runes share one page, as in olegbl's mod (`advanced_tabs = "keep"` keeps the three 3.x tabs). Port of olegbl's [Expanded Stash](https://www.nexusmods.com/diablo2resurrected/mods/173). See [save safety](#stash--cube-and-your-saves). | on, `merge` tabs |
 | **Bigger cube** | The Horadric Cube holds 6x4 instead of 3x4. Port of olegbl's [Expanded Cube](https://www.nexusmods.com/diablo2resurrected/mods/189). | on |
 
-**Tuner app:** [tuner/](tuner/README.md) is a settings app for the Steam Deck (fullscreen, controller) and Windows (.exe): toggle parts, switch presets, save profiles, edit custom values and build the mod without touching `settings.toml` by hand. It needs no Python: the build is built in. Ready to run: `bin/sptuned-tuner` (Steam Deck / Linux), `bin/sptuned-tuner.exe` (Windows).
+**Tuner app:** [tuner/](tuner/README.md) is a settings app for the Steam Deck (fullscreen, controller) and Windows (.exe): toggle parts, switch presets, save profiles, edit custom values, upgrade runes from the shared stash without the cube, and build the mod without touching `settings.toml` by hand. It needs no Python: the build is built in. Ready to run: `bin/sptuned-tuner` (Steam Deck / Linux), `bin/sptuned-tuner.exe` (Windows).
 
 **All changes in one place:** [docs/index.html](docs/index.html), a hub page with a nav bar to the Runes, Loot, Uniques and Perfect rolls pages, and a card per part (stash and cube included). Download the `docs/` folder and open `index.html` in a browser; GitHub shows HTML as source.
 
@@ -44,7 +44,7 @@ Requirements: Python 3.11+ and a built [CascLib](https://github.com/ladislav-zez
 
 ```powershell
 # 1. Extract the vanilla data tables, stash/cube UI layouts and stash tab art from your own install (read-only)
-python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --filter "ui/layouts/" --filter "additionalstash/" --out reference
+python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --filter "ui/layouts/" --filter "additionalstash/" --filter "ui/items/misc/rune/" --filter "ui/items/misc/gem/" --out reference
 
 # 2. Edit settings.toml (game_dir = your install, which parts are on, presets)
 
@@ -59,7 +59,7 @@ Then in the Battle.net launcher: Diablo II: Resurrected → ⚙ → Game Setting
 **After a game patch.** The mod ships full copies of the tables it changes, so until you rebuild, the game plays with the old ones: new items, monsters or drop fixes from the patch stay hidden. Re-extract, then rebuild:
 
 ```powershell
-python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --filter "ui/layouts/" --filter "additionalstash/" --out reference
+python tools/casc_extract.py --game "C:/Program Files (x86)/Diablo II Resurrected" --dll path/to/CascLib/build/Release/CascLib.dll --filter "excel/" --filter "dataversionbuild" --filter "ui/layouts/" --filter "additionalstash/" --filter "ui/items/misc/rune/" --filter "ui/items/misc/gem/" --out reference
 python build.py
 ```
 

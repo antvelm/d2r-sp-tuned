@@ -8,6 +8,7 @@ mod runner;
 mod sdlpad;
 mod schema;
 mod settings;
+mod upgrade;
 
 use std::path::PathBuf;
 

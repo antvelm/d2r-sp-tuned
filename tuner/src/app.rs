@@ -4,9 +4,11 @@ use crate::input::{Act, Input};
 use crate::runner::{self, Runner, State};
 use crate::schema::{self, Field, Kind, PVal};
 use crate::settings::{self, Settings};
+use crate::upgrade::{self, Plan, Stock, Stone};
 use egui::{Align2, Color32, FontId, RichText, Sense, Stroke, Vec2};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 const ROW_H: f32 = 50.0;
 const VALUE_W: f32 = 300.0;
@@ -25,6 +27,7 @@ const PANEL: Color32 = Color32::from_rgb(28, 25, 22);
 enum Tab {
     Overview,
     Runes,
+    Upgrade,
     Loot,
     Uniques,
     Items,
@@ -36,6 +39,7 @@ enum Tab {
 const TABS: &[(Tab, &str)] = &[
     (Tab::Overview, "Overview"),
     (Tab::Runes, "Runes"),
+    (Tab::Upgrade, "Upgrade"),
     (Tab::Loot, "Loot"),
     (Tab::Uniques, "Uniques"),
     (Tab::Items, "Items"),
@@ -63,6 +67,8 @@ enum Action {
     ExcludeAll,
     ToggleFullscreen,
     OpenModFolder,
+    Make(Stone, u32),
+    SwitchStash,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -80,6 +86,8 @@ enum Row {
     Field(&'static Field),
     Exclude(String),
     ProfileName,
+    /// A rune or gem to make: how many are in the stash, how many can be made.
+    Make { stone: Stone, have: u32, max: u32 },
     Action { action: Action, label: String, help: String },
 }
 
@@ -141,6 +149,26 @@ pub struct TunerApp {
     /// UI size in percent (Setup tab), saved in .tuner-ui next to settings.toml.
     ui_scale: i64,
     deck: bool,
+    stash: Result<Stash, String>,
+    /// When the stash file was last looked at, and with which save folder setting.
+    stash_seen: Option<(Instant, String)>,
+    hardcore: bool,
+    /// How many to make of the row it was last changed on.
+    make_n: Option<(Stone, u32)>,
+    icons: HashMap<Stone, Option<egui::TextureHandle>>,
+}
+
+/// The shared stash as shown on the Upgrade tab.
+struct Stash {
+    file: PathBuf,
+    mtime: Option<SystemTime>,
+    bytes: Vec<u8>,
+    stock: Stock,
+    /// (stone, how many can be made), highest first: runes, then gems.
+    runes: Vec<(Stone, u32)>,
+    gems: Vec<(Stone, u32)>,
+    /// There is a stash for the other mode (softcore/hardcore) too.
+    other: bool,
 }
 
 #[derive(Clone)]
@@ -193,6 +221,11 @@ impl TunerApp {
             bar_focus: false,
             ui_scale: load_ui_scale(&root_for_scale),
             deck: opts.deck,
+            stash: Err(String::new()),
+            stash_seen: None,
+            hardcore: false,
+            make_n: None,
+            icons: HashMap::new(),
         };
         // Version check on start: is the built mod still current for the installed game?
         if app.settings.is_some() && app.status().game_ok {
@@ -232,6 +265,69 @@ impl TunerApp {
         s
     }
 
+    // --------------------------------------------------------------- upgrades
+    /// Reads the shared stash when the tab opens and again whenever the file changes.
+    fn refresh_stash(&mut self) {
+        let savepath = self.settings.as_ref().map(|s| s.get_str(schema::field("", "savepath"))).unwrap_or_default();
+        if let Some((t, sp)) = &self.stash_seen {
+            if *sp == savepath && t.elapsed() < Duration::from_secs(2) {
+                return;
+            }
+            let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+            if *sp == savepath && self.stash.as_ref().is_ok_and(|s| s.mtime.is_some() && s.mtime == mtime(&s.file)) {
+                self.stash_seen = Some((Instant::now(), savepath));
+                return;
+            }
+        }
+        self.stash = load_stash(&savepath, self.hardcore);
+        self.stash_seen = Some((Instant::now(), savepath));
+    }
+
+    fn make_count(&self, stone: Stone, max: u32) -> u32 {
+        match self.make_n {
+            Some((s, n)) if s == stone => n.clamp(1, max.max(1)),
+            _ => 1,
+        }
+    }
+
+    fn make(&mut self, stone: Stone, n: u32) {
+        let Ok(st) = &self.stash else { return };
+        let backups = self.root.join(".tuner-backups").join("stash");
+        match upgrade::apply(&st.file, &st.bytes, stone, n, &backups) {
+            Ok(p) => self.toast(format!("Made {n}x {} from {}", stone.name(), upgrade::list(&p.uses)), GOOD),
+            Err(e) => self.toast(e, BAD),
+        }
+        self.make_n = None;
+        self.stash_seen = None;
+    }
+
+    /// The game's own icon for a rune or gem, if it was extracted to reference/.
+    fn icon(&mut self, ctx: &egui::Context, stone: Stone) -> Option<egui::TextureHandle> {
+        let root = &self.root;
+        self.icons
+            .entry(stone)
+            .or_insert_with(|| {
+                let path = root.join("reference/data/hd/global/ui/items/misc").join(stone.icon_path());
+                let bytes = std::fs::read(path).ok()?;
+                let (w, h, px) = upgrade::decode_sprite(&bytes)?;
+                let img = egui::ColorImage::from_rgba_unmultiplied([w, h], px);
+                Some(ctx.load_texture(stone.code(), img, egui::TextureOptions::LINEAR))
+            })
+            .clone()
+    }
+
+    /// Icon at `x` (left edge), then the amount; with the name when there is no icon. Returns the new x.
+    fn draw_stone(&mut self, p: &egui::Painter, x: f32, cy: f32, stone: Stone, n: &str, col: Color32) -> f32 {
+        let (mut x, mut text) = (x, format!("{n} {}", stone.name()));
+        if let Some(t) = self.icon(p.ctx(), stone) {
+            let r = egui::Rect::from_min_size(egui::pos2(x, cy - 17.0), Vec2::splat(34.0));
+            draw_icon(p, &t, r);
+            x += 36.0;
+            text = n.to_string();
+        }
+        p.text(egui::pos2(x, cy), Align2::LEFT_CENTER, text, FontId::proportional(17.0), col).right() + 12.0
+    }
+
     // ------------------------------------------------------------------ rows
     fn rows(&mut self) -> Vec<Row> {
         let mut r = Vec::new();
@@ -241,6 +337,9 @@ impl TunerApp {
             return r;
         }
         let st = self.status();
+        if self.tab() == Tab::Upgrade {
+            self.refresh_stash();
+        }
         let s = self.settings.as_ref().unwrap();
         let save_risk = (s.get_bool(schema::field("stash", "enabled")) || s.get_bool(schema::field("cube", "enabled")))
             && s.get_str(schema::field("", "savepath")) == "../";
@@ -284,6 +383,40 @@ impl TunerApp {
                 r.push(Row::act(Action::SaveBuild, "Save & build mod", "Write settings.toml and rebuild the mod into the game folder. Start button does this from any tab."));
             }
             Tab::Runes => part_fields(&mut r, "runes"),
+            Tab::Upgrade => match &self.stash {
+                Err(e) => {
+                    r.push(Row::Info(e.clone(), WARN));
+                    if self.hardcore {
+                        r.push(Row::act(Action::SwitchStash, "Back to the softcore stash", "Each mode has its own shared stash."));
+                    }
+                }
+                Ok(sh) => {
+                    r.push(Row::Info(
+                        format!(
+                            "{} shared stash. Close D2R before you upgrade. Costs are the same as in the Horadric Cube.",
+                            if self.hardcore { "Hardcore" } else { "Softcore" }
+                        ),
+                        DIM,
+                    ));
+                    let mut group = |title: &str, v: &[(Stone, u32)], can: bool| {
+                        let rows: Vec<_> = v.iter().filter(|(_, max)| (*max > 0) == can).collect();
+                        if !rows.is_empty() {
+                            r.push(Row::Header(title.into()));
+                        }
+                        for (stone, max) in rows {
+                            let have = sh.stock.get(stone).copied().unwrap_or(0);
+                            r.push(Row::Make { stone: *stone, have, max: *max });
+                        }
+                    };
+                    group("Runes you can make", &sh.runes, true);
+                    group("Gems you can make", &sh.gems, true);
+                    group("Runes you can't make yet (have / needed)", &sh.runes, false);
+                    if sh.other {
+                        let to = if self.hardcore { "softcore" } else { "hardcore" };
+                        r.push(Row::act(Action::SwitchStash, format!("Switch to the {to} stash"), "Each mode has its own shared stash."));
+                    }
+                }
+            },
             Tab::Loot => part_fields(&mut r, "loot"),
             Tab::Uniques => {
                 part_fields(&mut r, "uniques");
@@ -676,6 +809,15 @@ impl TunerApp {
                     s.set_list("uniques", "exclude", &all);
                 }
             }
+            Action::Make(stone, n) => {
+                if self.confirm_or(&a, "Press A again to make it") {
+                    self.make(stone, n);
+                }
+            }
+            Action::SwitchStash => {
+                self.hardcore = !self.hardcore;
+                self.stash_seen = None;
+            }
             Action::ToggleFullscreen => {
                 self.fullscreen = !self.fullscreen;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
@@ -751,6 +893,22 @@ impl TunerApp {
                     self.nudge = Some(("", "ui_scale", step.signum() as f32, Instant::now()));
                     save_ui_scale(&self.root, self.ui_scale);
                 }
+            }
+            Row::Make { stone, max, .. } => {
+                let n = self.make_count(*stone, *max) as i64;
+                let to = match a {
+                    Act::Left => n - 1,
+                    Act::Right => n + 1,
+                    Act::BigLeft => n - 5,
+                    Act::BigRight => n + 5,
+                    Act::Reset => 1,
+                    Act::Accept if *max > 0 => {
+                        self.do_action(Action::Make(*stone, n as u32), ctx);
+                        return;
+                    }
+                    _ => return,
+                };
+                self.make_n = Some((*stone, to.clamp(1, (*max).max(1) as i64) as u32));
             }
             Row::Action { action, .. } => match a {
                 Act::Accept => self.do_action(action.clone(), ctx),
@@ -830,6 +988,20 @@ impl TunerApp {
             } else {
                 "Size of everything on screen (100% = system scale). Saved for next time.".into()
             },
+            Row::Make { stone, max, .. } => {
+                let Ok(st) = &self.stash else { return String::new() };
+                let n = self.make_count(*stone, *max);
+                let p = upgrade::plan(&st.stock, *stone, n);
+                if !p.short && *max > 0 {
+                    let steps = if p.steps == 1 { "1 cube step".into() } else { format!("{} cube steps", p.steps) };
+                    format!("Make {n}x {} from {} ({steps}). Left/right: how many. A: make.", stone.name(), upgrade::list(&p.uses))
+                } else if !p.short {
+                    format!("The {} stack is full ({}).", stone.name(), upgrade::MAX_STACK)
+                } else {
+                    let parts = recipe_parts(*stone);
+                    format!("1x {} takes {}. You don't have enough yet, even counting lower runes and gems.", stone.name(), upgrade::list(&parts))
+                }
+            }
             Row::Action { help, .. } => help.clone(),
             _ => String::new(),
         }
@@ -906,6 +1078,51 @@ impl TunerApp {
                     self.draw_text_edit(ui, rect);
                 } else {
                     draw_value(&p, right, &self.profile_name, TEXT, false, 0.0);
+                }
+            }
+            Row::Make { stone, have, max } => {
+                let n = self.make_count(*stone, *max);
+                let can = *max > 0;
+                let col = if can { label_col } else { DIM };
+                let mut x = left.x - 6.0;
+                if let Some(t) = self.icon(&ctx, *stone) {
+                    draw_icon(&p, &t, egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 22.0), Vec2::splat(44.0)));
+                    x += 54.0;
+                }
+                p.text(egui::pos2(x, left.y), Align2::LEFT_CENTER, stone.name(), font.clone(), col);
+                p.text(egui::pos2(left.x + 235.0, left.y), Align2::LEFT_CENTER, format!("have {have}"), FontId::proportional(17.0), DIM);
+                // The full cost, or, when there isn't enough, the recipe with have/needed.
+                let parts: Vec<(Stone, String, Color32)> = match &self.stash {
+                    Ok(st) if can => {
+                        let Plan { uses, .. } = upgrade::plan(&st.stock, *stone, n);
+                        uses.into_iter().map(|(s, k)| (s, format!("×{k}"), TEXT)).collect()
+                    }
+                    Ok(st) => recipe_parts(*stone)
+                        .into_iter()
+                        .map(|(s, k)| {
+                            let h = st.stock.get(&s).copied().unwrap_or(0);
+                            (s, format!("{h}/{k}"), if h >= k { GOOD } else { DIM })
+                        })
+                        .collect(),
+                    Err(_) => Vec::new(),
+                };
+                let (mut x, end) = (left.x + 320.0, right.x - 230.0);
+                let more = parts.len();
+                for (i, (s, amount, c)) in parts.into_iter().enumerate() {
+                    if x + 70.0 > end {
+                        p.text(egui::pos2(x, left.y), Align2::LEFT_CENTER, format!("+{}", more - i), FontId::proportional(17.0), DIM);
+                        break;
+                    }
+                    x = self.draw_stone(&p, x, left.y, s, &amount, c);
+                }
+                let asking = self.confirm.as_ref().is_some_and(|(a, _, t)| {
+                    *a == Action::Make(*stone, n) && t.elapsed() < Duration::from_secs(5)
+                });
+                if asking {
+                    p.text(right, Align2::RIGHT_CENTER, "Press A again to make it", FontId::proportional(17.0), WARN);
+                } else if can {
+                    numeric = *max > 1;
+                    draw_value(&p, right, &format!("make {n} of {max}"), ACCENT, focused && numeric, 0.0);
                 }
             }
             Row::Action { label, action, .. } => {
@@ -1000,6 +1217,31 @@ fn load_ui_scale(root: &Path) -> i64 {
 fn save_ui_scale(root: &Path, v: i64) {
     let _ = std::fs::write(root.join(UI_FILE), format!("ui_scale={v}
 "));
+}
+
+fn load_stash(savepath: &str, hardcore: bool) -> Result<Stash, String> {
+    let file = upgrade::find_stash(savepath, hardcore).ok_or_else(|| {
+        let mode = if hardcore { "hardcore" } else { "softcore" };
+        format!("No {mode} shared stash found for the save folder \"{savepath}\" (Setup tab). Play once with a character there first.")
+    })?;
+    let mtime = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
+    let bytes = std::fs::read(&file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
+    let stock = upgrade::read_stock(&bytes)?;
+    let (runes, gems) = Stone::targets();
+    let with_max = |v: Vec<Stone>| v.into_iter().map(|s| (s, upgrade::max_makeable(&stock, s))).collect();
+    let (runes, gems) = (with_max(runes), with_max(gems));
+    let other = upgrade::find_stash(savepath, !hardcore).is_some();
+    Ok(Stash { file, mtime, bytes, stock, runes, gems, other })
+}
+
+/// One cube step: what goes in.
+fn recipe_parts(stone: Stone) -> Vec<(Stone, u32)> {
+    stone.recipe().map(|(lower, k, gem)| [(lower, k)].into_iter().chain(gem.map(|g| (g, 1))).collect()).unwrap_or_default()
+}
+
+fn draw_icon(p: &egui::Painter, t: &egui::TextureHandle, r: egui::Rect) {
+    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    p.image(t.id(), r, uv, Color32::WHITE);
 }
 
 fn on_off(b: bool) -> &'static str {
