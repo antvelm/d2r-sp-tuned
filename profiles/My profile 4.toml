@@ -1,0 +1,68 @@
+# SPTuned tuner profile
+[runes]
+enabled = true
+preset = "custom"
+rune_mult = 4
+curve_q = 1.01
+countess_vanilla_floor = true
+countess_bonus_rolls = 2
+
+[loot]
+enabled = true
+preset = "sp"
+uber_keys_mult = 4
+ancient_statue_mult = 3
+sunder_mult = 4
+sunder_even_types = true
+essence_mult = 2
+jewelry_mult = 2
+jewelry_unique_mod = 504
+jewelry_set_mod = 896
+chase_jewelry_rarity = true
+
+[uniques]
+enabled = true
+preset = "custom"
+hours_per_item = 35
+exclude = ["Magefist", "Snowclash", "Arreat's Face", "Jalal's Mane", "Frostburn"]
+extra = []
+
+[bosses]
+enabled = true
+keep_ancient_statues = true
+
+[mercs]
+enabled = true
+revive_cost_fraction = 0.5
+
+[base_mf]
+enabled = true
+mode = "additive"
+magic_find = 110
+
+[perfect]
+enabled = true
+affix_tiers = "perfect"
+unique = true
+set = true
+magic_rare = false
+superior = true
+runeword = true
+crafted = true
+auto_affixes = true
+property_groups = true
+
+[item_level]
+enabled = true
+weapons = true
+armor = true
+jewelry = true
+charms = true
+jewels = true
+
+[stash]
+enabled = true
+advanced_tabs = "merge"
+
+[cube]
+enabled = true

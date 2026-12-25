@@ -1,0 +1,68 @@
+# SPTuned tuner profile
+[runes]
+enabled = true
+preset = "custom"
+rune_mult = 6
+curve_q = 1.12
+countess_vanilla_floor = true
+countess_bonus_rolls = 1
+
+[loot]
+enabled = true
+preset = "custom"
+uber_keys_mult = 4
+ancient_statue_mult = 3
+sunder_mult = 4
+sunder_even_types = true
+essence_mult = 2
+jewelry_mult = 2
+jewelry_unique_mod = 504
+jewelry_set_mod = 896
+chase_jewelry_rarity = true
+
+[uniques]
+enabled = true
+preset = "sp"
+hours_per_item = 25
+exclude = ["Bartuc's Cut-Throat"]
+extra = []
+
+[bosses]
+enabled = true
+keep_ancient_statues = true
+
+[mercs]
+enabled = true
+revive_cost_fraction = 0.25
+
+[base_mf]
+enabled = true
+mode = "table"
+magic_find = 100
+
+[perfect]
+enabled = true
+affix_tiers = "perfect"
+unique = true
+set = true
+magic_rare = true
+superior = true
+runeword = true
+crafted = false
+auto_affixes = true
+property_groups = true
+
+[item_level]
+enabled = true
+weapons = true
+armor = true
+jewelry = true
+charms = true
+jewels = true
+
+[stash]
+enabled = true
+advanced_tabs = "keep"
+
+[cube]
+enabled = true

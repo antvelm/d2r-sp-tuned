@@ -3,7 +3,7 @@
 # removed from the mod folder, so the game uses vanilla data for it.
 
 # Where Diablo II: Resurrected is installed. The mod goes to <game_dir>/mods/<mod_name>.
-game_dir = "C:/Program Files (x86)/Diablo II Resurrected"
+game_dir = "/home/deck/Documents/Diablo II Resurrected"
 mod_name = "SPTuned"
 
 # Vanilla tables extracted from your install with tools/casc_extract.py.
@@ -21,16 +21,16 @@ enabled = true
 #   sp        ~1 Ber per 12 h (recommended)
 #   generous  ~1 Ber per 6 h
 #   custom    uses rune_mult and curve_q below
-preset = "sp"
+preset = "custom"
 
 # custom only
-rune_mult = 12    # how much bigger the rune slice of gem/jewelry/rune drops is (1 = vanilla)
-curve_q = 1.12    # each rune is q times rarer than the one below it (1 = keep vanilla ladder)
+rune_mult = 4    # how much bigger the rune slice of gem/jewelry/rune drops is (1 = vanilla)
+curve_q = 1.01    # each rune is q times rarer than the one below it (1 = keep vanilla ladder)
 
 # Countess keeps her exact vanilla rune drops and gets extra rune rolls on the new curve.
 # Turn off to let her use the new curve directly (some of her low runes then get rarer).
 countess_vanilla_floor = true
-countess_bonus_rolls = 1
+countess_bonus_rolls = 2
 
 
 [loot]
@@ -48,7 +48,7 @@ sunder_mult = 4             # Latent Sunder Charms from Heralds (other Herald dr
 sunder_even_types = true    # all six Sunder types equally likely
 essence_mult = 2            # Token of Absolution essences
 jewelry_mult = 2            # more rings/amulets/jewels/charms (gems and runes unchanged)
-jewelry_unique_mod = 1000   # 0..1024: higher = jewelry more often unique (unique jewel 85+ = Rainbow Facet)
+jewelry_unique_mod = 504   # 0..1024: higher = jewelry more often unique (unique jewel 85+ = Rainbow Facet)
 jewelry_set_mod = 896       # 0..1024: same for set rings/amulets
 chase_jewelry_rarity = true # SoJ, Bul-Kathos, Mara's, Highlord's... picked more often among uniques
 
@@ -64,10 +64,10 @@ chase_jewelry_rarity = true # SoJ, Bul-Kathos, Mara's, Highlord's... picked more
 enabled = true
 # mild | sp | generous | custom  (Hell lvl-85 farming, each listed unique about once every:)
 #   mild 60 h,  sp 25 h,  generous 10 h      (vanilla: ~230 to ~8,000 h each)
-preset = "sp"
-hours_per_item = 25   # custom only
+preset = "custom"
+hours_per_item = 35   # custom only
 # Change the list (names as in CHASE in tools/uniques.py):
-exclude = []          # e.g. ["Stormlash", "Alma Negra"]
+exclude = ["Magefist", "Snowclash", "Arreat's Face", "Jalal's Mane", "Frostburn"]          # e.g. ["Stormlash", "Alma Negra"]
 extra = []            # any other unique by its uniqueitems.txt index, e.g. ["Giantskull"]
 
 
@@ -81,7 +81,7 @@ keep_ancient_statues = true
 [mercs]
 enabled = true
 # Mercenary revive price as a fraction of vanilla (0.2 = one fifth, 1.0 = vanilla).
-revive_cost_fraction = 0.2
+revive_cost_fraction = 0.5
 
 
 [base_mf]
@@ -94,7 +94,7 @@ revive_cost_fraction = 0.2
 # 100 alone -> uniques x1.7, sets x1.8, rares x1.85, magic x2.
 enabled = true
 mode = "additive"   # additive | table
-magic_find = 100
+magic_find = 110
 
 
 [perfect]
@@ -110,7 +110,7 @@ enabled = true
 affix_tiers = "perfect"
 unique = true          # unique items
 set = true             # set items
-magic_rare = true      # magic and rare affixes
+magic_rare = false      # magic and rare affixes
 superior = true        # superior (high quality) bonuses
 runeword = true        # runeword properties
 crafted = true         # Horadric Cube crafted items
