@@ -202,6 +202,18 @@ pub fn read_stock(bytes: &[u8]) -> Result<Stock, String> {
     Ok(count(&save.0[tab].items))
 }
 
+/// Everything stacked on that page by item code: runes, gems, keys, essences...
+pub fn read_counts(bytes: &[u8]) -> Result<BTreeMap<String, u32>, String> {
+    let save = parse(bytes)?;
+    let mut out = BTreeMap::new();
+    for it in &save.0[stack_tab(&save)?].items.0 {
+        if let Some(n) = it.advanced_stash_stack_size {
+            *out.entry(it.code_string()).or_default() += n as u32;
+        }
+    }
+    Ok(out)
+}
+
 /// The stash file with `n` of `target` made from the parts in it. Everything else stays as it was.
 fn upgraded(bytes: &[u8], target: Stone, n: u32) -> Result<(Vec<u8>, Plan), String> {
     let before = parse(bytes)?;
@@ -435,6 +447,7 @@ mod tests {
         let keys: Vec<_> = parse(&out).unwrap().0[1].items.iter().filter(|i| i.code_string() == "pk1").cloned().collect();
         assert_eq!(keys.len(), 1);
         assert_eq!(keys[0].advanced_stash_stack_size, Some(4));
+        assert_eq!(read_counts(&out).unwrap()["pk1"], 4);
         // adding to a stack that is already there
         assert!(upgraded(&f, s("r02"), 0).is_err());
         let (out, _) = upgraded(&f, s("r02"), 1).unwrap();

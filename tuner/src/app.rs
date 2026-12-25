@@ -1,12 +1,15 @@
 //! The tuner UI: tabs of rows, one focused row, driven by gamepad, keyboard, mouse or touch.
 
+mod craft_tab;
+
 use crate::input::{Act, Input};
 use crate::runner::{self, Runner, State};
 use crate::schema::{self, Field, Kind, PVal};
 use crate::settings::{self, Settings};
 use crate::upgrade::{self, Plan, Stock, Stone};
 use egui::{Align2, Color32, FontId, RichText, Sense, Stroke, Vec2};
-use std::collections::HashMap;
+use craft_tab::{CRow, CraftUi};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -28,6 +31,7 @@ enum Tab {
     Overview,
     Runes,
     Upgrade,
+    Craft,
     Loot,
     Uniques,
     Items,
@@ -40,6 +44,7 @@ const TABS: &[(Tab, &str)] = &[
     (Tab::Overview, "Overview"),
     (Tab::Runes, "Runes"),
     (Tab::Upgrade, "Upgrade"),
+    (Tab::Craft, "Crafting"),
     (Tab::Loot, "Loot"),
     (Tab::Uniques, "Uniques"),
     (Tab::Items, "Items"),
@@ -89,11 +94,17 @@ enum Row {
     /// A rune or gem to make: how many are in the stash, how many can be made.
     Make { stone: Stone, have: u32, max: u32 },
     Action { action: Action, label: String, help: String },
+    /// Everything on the Crafting tab, see craft_tab.rs.
+    Craft(CRow),
 }
 
 impl Row {
     fn focusable(&self) -> bool {
-        !matches!(self, Row::Header(_) | Row::Info(..))
+        match self {
+            Row::Header(_) | Row::Info(..) => false,
+            Row::Craft(c) => c.focusable(),
+            _ => true,
+        }
     }
     fn act(action: Action, label: impl Into<String>, help: impl Into<String>) -> Row {
         Row::Action { action, label: label.into(), help: help.into() }
@@ -155,7 +166,9 @@ pub struct TunerApp {
     hardcore: bool,
     /// How many to make of the row it was last changed on.
     make_n: Option<(Stone, u32)>,
-    icons: HashMap<Stone, Option<egui::TextureHandle>>,
+    /// By item code.
+    icons: HashMap<String, Option<egui::TextureHandle>>,
+    craft: CraftUi,
 }
 
 /// The shared stash as shown on the Upgrade tab.
@@ -164,6 +177,8 @@ struct Stash {
     mtime: Option<SystemTime>,
     bytes: Vec<u8>,
     stock: Stock,
+    /// Everything stacked on that page by item code, keys and other materials too.
+    counts: BTreeMap<String, u32>,
     /// (stone, how many can be made), highest first: runes, then gems.
     runes: Vec<(Stone, u32)>,
     gems: Vec<(Stone, u32)>,
@@ -226,6 +241,7 @@ impl TunerApp {
             hardcore: false,
             make_n: None,
             icons: HashMap::new(),
+            craft: CraftUi::new(&root_for_scale),
         };
         // Version check on start: is the built mod still current for the installed game?
         if app.settings.is_some() && app.status().game_ok {
@@ -301,25 +317,29 @@ impl TunerApp {
         self.stash_seen = None;
     }
 
-    /// The game's own icon for a rune or gem, if it was extracted to reference/.
-    fn icon(&mut self, ctx: &egui::Context, stone: Stone) -> Option<egui::TextureHandle> {
-        let root = &self.root;
-        self.icons
-            .entry(stone)
-            .or_insert_with(|| {
-                let path = root.join("reference/data/hd/global/ui/items/misc").join(stone.icon_path());
-                let bytes = std::fs::read(path).ok()?;
-                let (w, h, px) = upgrade::decode_sprite(&bytes)?;
-                let img = egui::ColorImage::from_rgba_unmultiplied([w, h], px);
-                Some(ctx.load_texture(stone.code(), img, egui::TextureOptions::LINEAR))
-            })
-            .clone()
+    /// The game's own icon for an item code, if it was extracted to reference/.
+    fn icon(&mut self, ctx: &egui::Context, code: &str) -> Option<egui::TextureHandle> {
+        if let Some(t) = self.icons.get(code) {
+            return t.clone();
+        }
+        let dir = self.root.join("reference/data/hd/global/ui/items");
+        let files = match Stone::from_code(code) {
+            Some(s) => vec![format!("misc/{}", s.icon_path())],
+            None => self.craft.icon_files(code),
+        };
+        let tex = files.iter().find_map(|f| std::fs::read(dir.join(f)).ok()).and_then(|bytes| {
+            let (w, h, px) = upgrade::decode_sprite(&bytes)?;
+            let img = egui::ColorImage::from_rgba_unmultiplied([w, h], px);
+            Some(ctx.load_texture(code, img, egui::TextureOptions::LINEAR))
+        });
+        self.icons.insert(code.to_string(), tex.clone());
+        tex
     }
 
     /// Icon at `x` (left edge), then the amount; with the name when there is no icon. Returns the new x.
     fn draw_stone(&mut self, p: &egui::Painter, x: f32, cy: f32, stone: Stone, n: &str, col: Color32) -> f32 {
         let (mut x, mut text) = (x, format!("{n} {}", stone.name()));
-        if let Some(t) = self.icon(p.ctx(), stone) {
+        if let Some(t) = self.icon(p.ctx(), &stone.code()) {
             let r = egui::Rect::from_min_size(egui::pos2(x, cy - 17.0), Vec2::splat(34.0));
             draw_icon(p, &t, r);
             x += 36.0;
@@ -339,6 +359,10 @@ impl TunerApp {
         let st = self.status();
         if self.tab() == Tab::Upgrade {
             self.refresh_stash();
+        }
+        if self.tab() == Tab::Craft {
+            self.craft_rows(&mut r);
+            return r;
         }
         let s = self.settings.as_ref().unwrap();
         let save_risk = (s.get_bool(schema::field("stash", "enabled")) || s.get_bool(schema::field("cube", "enabled")))
@@ -417,6 +441,7 @@ impl TunerApp {
                     }
                 }
             },
+            Tab::Craft => {} // above
             Tab::Loot => part_fields(&mut r, "loot"),
             Tab::Uniques => {
                 part_fields(&mut r, "uniques");
@@ -919,6 +944,7 @@ impl TunerApp {
                 }
                 _ => {}
             },
+            Row::Craft(c) => self.craft_input(c, a),
             Row::Header(_) | Row::Info(..) => {}
         }
     }
@@ -1003,6 +1029,7 @@ impl TunerApp {
                 }
             }
             Row::Action { help, .. } => help.clone(),
+            Row::Craft(c) => self.craft_help(c),
             _ => String::new(),
         }
     }
@@ -1027,6 +1054,10 @@ impl TunerApp {
                 return (r.response.rect, None);
             }
             _ => {}
+        }
+        if let Row::Craft(c) = row {
+            let (rect, resp, numeric) = self.draw_craft(ui, c, focused);
+            return (rect, self.click_of(rect, &resp, numeric));
         }
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
         let p = ui.painter_at(rect);
@@ -1085,7 +1116,7 @@ impl TunerApp {
                 let can = *max > 0;
                 let col = if can { label_col } else { DIM };
                 let mut x = left.x - 6.0;
-                if let Some(t) = self.icon(&ctx, *stone) {
+                if let Some(t) = self.icon(&ctx, &stone.code()) {
                     draw_icon(&p, &t, egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 22.0), Vec2::splat(44.0)));
                     x += 54.0;
                 }
@@ -1141,17 +1172,21 @@ impl TunerApp {
             }
             _ => {}
         }
-        let click = if resp.clicked() && self.editing.is_none() {
-            let x = resp.interact_pointer_pos().map(|p| p.x).unwrap_or(rect.left());
-            if numeric && x > rect.right() - VALUE_W {
-                Some(if x > rect.right() - VALUE_W / 2.0 { Click::Right } else { Click::Left })
-            } else {
-                Some(Click::Accept)
-            }
+        (rect, self.click_of(rect, &resp, numeric))
+    }
+
+    fn click_of(&self, rect: egui::Rect, resp: &egui::Response, numeric: bool) -> Option<Click> {
+        if !resp.clicked() || self.editing.is_some() {
+            return None;
+        }
+        let x = resp.interact_pointer_pos().map(|p| p.x).unwrap_or(rect.left());
+        Some(if !numeric || x <= rect.right() - VALUE_W {
+            Click::Accept
+        } else if x > rect.right() - VALUE_W / 2.0 {
+            Click::Right
         } else {
-            None
-        };
-        (rect, click)
+            Click::Left
+        })
     }
 
     fn draw_text_edit(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
@@ -1207,16 +1242,24 @@ impl TunerApp {
 const UI_FILE: &str = ".tuner-ui";
 
 fn load_ui_scale(root: &Path) -> i64 {
-    std::fs::read_to_string(root.join(UI_FILE))
-        .ok()
-        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("ui_scale=").and_then(|v| v.trim().parse().ok())))
-        .unwrap_or(100i64)
-        .clamp(60, 250)
+    ui_get(root, "ui_scale").and_then(|v| v.parse().ok()).unwrap_or(100i64).clamp(60, 250)
 }
 
 fn save_ui_scale(root: &Path, v: i64) {
-    let _ = std::fs::write(root.join(UI_FILE), format!("ui_scale={v}
-"));
+    ui_set(root, "ui_scale", &v.to_string());
+}
+
+/// The app's own small settings: key=value lines next to settings.toml.
+fn ui_get(root: &Path, key: &str) -> Option<String> {
+    let t = std::fs::read_to_string(root.join(UI_FILE)).ok()?;
+    t.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('=').map(|v| v.trim().to_string()))
+}
+
+fn ui_set(root: &Path, key: &str, value: &str) {
+    let old = std::fs::read_to_string(root.join(UI_FILE)).unwrap_or_default();
+    let mut t: String = old.lines().filter(|l| l.split('=').next() != Some(key) && !l.trim().is_empty()).map(|l| format!("{l}\n")).collect();
+    t.push_str(&format!("{key}={value}\n"));
+    let _ = std::fs::write(root.join(UI_FILE), t);
 }
 
 fn load_stash(savepath: &str, hardcore: bool) -> Result<Stash, String> {
@@ -1227,11 +1270,12 @@ fn load_stash(savepath: &str, hardcore: bool) -> Result<Stash, String> {
     let mtime = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
     let bytes = std::fs::read(&file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
     let stock = upgrade::read_stock(&bytes)?;
+    let counts = upgrade::read_counts(&bytes)?;
     let (runes, gems) = Stone::targets();
     let with_max = |v: Vec<Stone>| v.into_iter().map(|s| (s, upgrade::max_makeable(&stock, s))).collect();
     let (runes, gems) = (with_max(runes), with_max(gems));
     let other = upgrade::find_stash(savepath, !hardcore).is_some();
-    Ok(Stash { file, mtime, bytes, stock, runes, gems, other })
+    Ok(Stash { file, mtime, bytes, stock, counts, runes, gems, other })
 }
 
 /// One cube step: what goes in.
@@ -1442,7 +1486,7 @@ impl eframe::App for TunerApp {
                     self.scroll_to_focus = true;
                 }
                 Act::Back => {
-                    if self.tab != 0 {
+                    if !self.craft_back() && self.tab != 0 {
                         self.tab = 0;
                         self.scroll_to_focus = true;
                     }
@@ -1591,7 +1635,11 @@ impl eframe::App for TunerApp {
                             keycap(ui, "F11", "fullscreen");
                         }
                         keycap(ui, if pad { "Start" } else { "F5" }, "save & build");
-                        keycap(ui, if pad { "B" } else { "Esc" }, "overview");
+                        let craft = self.tab() == Tab::Craft;
+                        keycap(ui, if pad { "B" } else { "Esc" }, if craft && self.craft.is_deep() { "back to the list" } else { "overview" });
+                        if craft && self.craft.can_fav() {
+                            keycap(ui, "X", "favourite");
+                        }
                         keycap(ui, if pad { "Y" } else { "R" }, "default");
                         if pad {
                             keycap(ui, "LT/RT", "tabs");

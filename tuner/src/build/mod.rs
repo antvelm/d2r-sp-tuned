@@ -2,13 +2,13 @@
 //! Output is byte-for-byte what `python build.py` writes (checked with `--parity`).
 
 mod bosses;
-mod ljson;
+pub mod ljson;
 mod loot;
 pub mod perfect;
 mod runes;
 pub mod small;
 pub mod stash;
-mod table;
+pub mod table;
 mod tccalc;
 pub mod parity;
 pub mod uniques;

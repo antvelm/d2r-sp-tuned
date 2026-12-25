@@ -14,6 +14,7 @@ Ready-built in the repo: [`bin/sptuned-tuner`](../bin/) (Linux / Steam Deck) and
 | Overview | Every part on/off and its preset at a glance, plus warnings (game folder missing, vanilla tables missing, mod older than the game, bigger stash/cube on shared saves). |
 | Runes / Loot / Uniques / Items (perfect rolls, item level, stash, cube) / Bosses · Mercs · MF | Every setting. Changing a "custom only" value switches that part to `custom`, starting from the preset's numbers. |
 | Upgrade | Turn lower runes and gems from the shared stash into the one you want, without the cube. See [Rune upgrades](#rune-upgrades). |
+| Crafting | Look up Horadric Cube recipes: ingredients, item level, fixed stats and every random stat a craft can get, with its chance. See [Crafting](#crafting). |
 | Uniques | Toggle each of the 63 chase uniques in or out (writes `uniques.exclude`). |
 | Presets | One press sets the whole mod: SP (recommended), Mild, Generous, QoL only, Mod off. Save your current setup as a named profile (`profiles/<name>.toml`), load or delete it later. Profiles hold the parts only, not the game folder, so they work on PC and Deck alike. |
 | Build | Save & build, dry run, version check, open mod folder, save only, revert, undo last save. Shows the build output. |
@@ -33,12 +34,29 @@ The Upgrade tab works on the stacked runes and gems in the shared stash. Pick a 
 The icons are the game's own and are not in this repo. Extract them once from your install (without them the tab shows names):
 
 ```sh
-python tools/casc_extract.py --game "<D2R folder>" --dll <CascLib> --filter "ui/items/misc/rune/" --filter "ui/items/misc/gem/" --out reference
+python tools/casc_extract.py --game "<D2R folder>" --dll <CascLib> --filter "ui/items/misc/" --filter "ui/items/armor/" --filter "ui/items/weapon/" --filter "hd/items/items.json" --out reference
 ```
+
+The Upgrade tab only needs `ui/items/misc/rune/` and `ui/items/misc/gem/`; the rest (about 100 MB) is for the Crafting tab.
 
 This also records the current game version, so after a game patch re-extract the tables too (main README). On Linux, CascLib looks for a lowercase `data` folder: if it fails with error 2, point `--game` at a folder with links `data` -> `<D2R>/Data` and `.build.info` -> `<D2R>/.build.info`.
 
 The stash file is read and written with the [d2s](https://crates.io/crates/d2s) crate (MIT, [license](licenses/d2s.txt)).
+
+## Crafting
+
+A list to look things up. It never changes a save file: you do the crafting in the cube, in the game.
+
+**What is in it:** the 36 crafts (Hit Power, Blood, Caster, Safety), re-rolling magic and rare items, sockets, upgrading unique, rare and set items to a better base, repair, recipes for a certain item (Prismatic Amulet, resist rings...), sunder charms, Token of Absolution and the portals. Left out: runes and gems (Upgrade tab), potions, arrows and bolts, throwing axe and javelin, quest items, and recipes that are switched off in the game.
+
+- **Find by stat**: pick a stat and see only the crafts that can have it, with the best size and the chance.
+- **Only what I have runes and gems for**: reads the stacked runes, gems and materials in the shared stash. It can't check the magic item, the jewel or a potion.
+- **Favourites**: X puts a recipe at the top of the list, X again takes it off.
+- **A opens a recipe.** Set your character level and the level of the item you put in. The page shows the craft level, how many random stats you get, the base items with their defense and needs, and all random prefixes and suffixes. Grey ones need a higher craft level, which is shown. A on a stat shows all its sizes.
+
+The numbers come from the built mod where it has the table, else from `reference/`; the line at the bottom of the page says which. If the mod changes a fixed stat, the normal game's value is next to it. The rules for item level, number of stats and chances follow the game code as rebuilt by [D2MOO](https://github.com/ThePhrozenKeep/D2MOO) (Diablo II 1.10 to 1.14) and [Maxroll's crafting page](https://maxroll.gg/d2/items/crafted-items). The chances are simulated, so they can be off by about half a percent.
+
+Upgrading set items was added for Ladder seasons, and the tables don't say if it works offline: try it with a cheap item first.
 
 ## Controls
 
@@ -48,9 +66,9 @@ The stash file is read and written with the [d2s](https://crates.io/crates/d2s) 
 | Change value | D-pad left/right | Arrows / A D |
 | Big step | hold D-pad left/right | Shift + Arrows |
 | Toggle, select, edit text | A | Enter / Space |
-| Back to Overview, cancel edit | B | Esc |
+| Back to Overview (Crafting: back to the list), cancel edit | B | Esc |
 | Reset to default | Y | R |
-| Delete profile | X | Delete / X |
+| Delete profile, favourite a recipe | X | Delete / X |
 | Switch tab | LT / RT (or LB / RB), or Up from the top row then left/right | Q / E, Tab |
 | Save & build | Start | F5 |
 | Fullscreen | | F11 |

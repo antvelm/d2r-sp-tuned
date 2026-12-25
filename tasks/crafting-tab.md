@@ -1,6 +1,17 @@
 # Task: Crafting tab in the tuner (all Horadric Cube recipes)
 
-Status: **not started**. Written 2026-12-25 as a handover; nothing below is built yet.
+Status: **done** (2026-12-25). Logic in `tuner/src/craft.rs`, screen in `tuner/src/app/craft_tab.rs`, user docs in `tuner/README.md`. The notes below are the original handover.
+
+Chosen by the user: crafts + useful recipes, all affixes with the locked ones grey, show only, and all four extras plus a base item hint.
+
+Settled while building (game code from D2MOO, checked with Maxroll):
+
+- Craft level = character level x plvl% + item level x ilvl%, each rounded down on its own.
+- Affix counts and the affix level formula from memory below are right. From craft level 71 always 4.
+- Level to wear = highest affix `levelreq` + 10 + 3 per affix, 98 at most.
+- The affix draw is over 0..=total, so the last affix in the table gets one extra weight.
+
+Still open: whether the game allows set item upgrades offline (`firstLadderSeason` 1, `lastLadderSeason` 2). The app says so.
 
 ## What the user asked for
 

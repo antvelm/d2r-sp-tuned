@@ -3,6 +3,7 @@
 
 mod app;
 mod build;
+mod craft;
 mod input;
 mod runner;
 mod sdlpad;
