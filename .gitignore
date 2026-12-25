@@ -7,3 +7,4 @@ mods/
 tuner/target/
 .tuner-backups/
 .tuner-ui
+LOCAL.md
