@@ -10,6 +10,7 @@ The Linux steps were run from a fresh clone on SteamOS 3.9 on 2026-12-26 with ga
 
 - **Never open, change or test on the real save folder.** Setting up doesn't need it.
 - Close D2R and Battle.net before building the mod or changing launch options.
+- Synced saves: don't start D2R on this machine until steps 5 and 6 are done, even if an older build of the mod is there. Starting without the bigger stash and cube can lose items.
 - Files in `reference/` and the built mod belong to Blizzard: they stay local and are git-ignored. Never commit or upload them.
 - Game files are only read. The build writes only to `<game_dir>/mods/<mod_name>`.
 - Setting up a machine needs no commit or push. `settings.toml` will show as changed because `game_dir` differs on each machine: don't commit that.
@@ -98,9 +99,13 @@ The game needs `-mod SPTuned -txt` (with another `mod_name`, use that name).
 
 Ask the user to add it in the Battle.net launcher: Diablo II: Resurrected → gear → Game Settings → Additional command line arguments. Keep what is already there, such as `-enablerespec`.
 
+If there are launch options already, check them letter by letter: with a typo such as `-mods` the game may start without the mod, and with synced saves that can lose items.
+
 If you do it yourself: exit Battle.net fully, make a copy of `Battle.net.config`, then add it to `Games.osi.AdditionalLaunchArguments`. The file is in `%APPDATA%\Battle.net\`, on Linux in the game's Proton prefix under `drive_c/users/steamuser/AppData/Roaming/Battle.net/`.
 
 ## 7. Put the tuner in Steam
+
+First check if Steam already has an entry for `bin/sptuned-tuner` (`strings` on `shortcuts.vdf`, path in `LOCAL.md`; only read it). If so, skip this step.
 
 - **SteamOS**, in Desktop Mode with Steam running: `steamos-add-to-steam "$PWD/bin/sptuned-tuner"`
 - **Other systems**: Steam → Games → Add a Non-Steam Game → Browse → `bin/sptuned-tuner` (Windows: `bin/sptuned-tuner.exe`).
@@ -131,5 +136,7 @@ Before changing anything read `CLAUDE.md`. Don't commit `bin/`: GitHub builds it
 - **After a game patch:** steps 4 and 5 again. `--check` tells you when it is needed.
 
 ## Report back to the user
+
+Run `find_paths.py --write` once more, so `LOCAL.md` knows about `reference/`, the image and the built mod.
 
 Say which steps are done and checked, which settings are in use, every warning from the build, and what is left for them (launch options, Steam entry, first start). Put facts about this machine under Notes in `LOCAL.md`.
