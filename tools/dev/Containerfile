@@ -1,0 +1,8 @@
+# Build image for SteamOS and other Linux without a compiler. See INSTALL.md.
+#   podman build -t sptuned-dev tools/dev
+# Rust, a C++ compiler and CMake (for CascLib), the tuner's libraries, and Xvfb + xdotool for screenshots.
+FROM docker.io/library/rust:1-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    cmake libudev-dev pkg-config libxkbcommon-dev libgl1-mesa-dev \
+    xvfb libgl1-mesa-dri libsdl2-2.0-0 libx11-6 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0 x11-apps \
+    imagemagick xdotool

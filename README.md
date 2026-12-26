@@ -29,6 +29,8 @@
 
 ## Quick start
 
+Setting up another machine with an AI agent? Let it follow [INSTALL.md](INSTALL.md).
+
 Requirements: Python 3.11+ and a built [CascLib](https://github.com/ladislav-zezula/CascLib):
 - Windows: `CascLib.dll`. CascLib publishes source only, so build it once:
   ```powershell

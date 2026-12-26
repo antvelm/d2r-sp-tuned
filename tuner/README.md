@@ -114,4 +114,4 @@ cargo build --release     # target/release/sptuned-tuner(.exe)
 cargo test
 ```
 
-Linux needs `libudev-dev` and `pkg-config` (gamepad support). SteamOS has no compiler: build inside a distrobox, or use the release from CI (`.github/workflows/tuner.yml`).
+Linux needs `libudev-dev` and `pkg-config` (gamepad support). SteamOS has no compiler: build in the podman image from `tools/dev/Containerfile` ([INSTALL.md](../INSTALL.md), step 8), or use the release from CI (`.github/workflows/tuner.yml`).

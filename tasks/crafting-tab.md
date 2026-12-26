@@ -90,7 +90,7 @@ Icons: jewels, rings, amulets, base items are in the game under `data/hd/global/
 
 ## Building and testing on the Steam Deck
 
-SteamOS has no compiler. A podman image `sptuned-dev` (rust:1-bookworm + libudev-dev pkg-config libxkbcommon-dev libgl1-mesa-dev xvfb libgl1-mesa-dri libsdl2-2.0-0 imagemagick xdotool and X11 libs) was made for this. If it is gone, rebuild it from those packages.
+SteamOS has no compiler. Build in the podman image `sptuned-dev`, made with `podman build -t sptuned-dev tools/dev` (see `INSTALL.md`).
 
 ```sh
 W=<a scratch folder>   # keeps target/ and the cargo cache out of the repo
