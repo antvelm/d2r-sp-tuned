@@ -1,0 +1,68 @@
+# SPTuned tuner profile
+[runes]
+enabled = true
+preset = "generous"
+rune_mult = 4
+curve_q = 1.01
+countess_vanilla_floor = true
+countess_bonus_rolls = 2
+
+[loot]
+enabled = false
+preset = "generous"
+uber_keys_mult = 4
+ancient_statue_mult = 3
+sunder_mult = 4
+sunder_even_types = true
+essence_mult = 2
+jewelry_mult = 2
+jewelry_unique_mod = 504
+jewelry_set_mod = 504
+chase_jewelry_rarity = true
+
+[uniques]
+enabled = true
+preset = "generous"
+hours_per_item = 45
+exclude = ["Magefist", "Snowclash", "Arreat's Face", "Jalal's Mane", "Frostburn", "Bartuc's Cut-Throat", "Herald of Zakarum", "The Oculus", "Skin of the Vipermagi", "Shaftstop", "Duriel's Shell", "Guardian Angel", "Windforce", "Eaglehorn", "The Reaper's Toll", "The Grandfather", "Homunculus", "Lycander's Flank", "Lycander's Aim", "Jade Talon", "Spirit Keeper", "String of Ears", "War Traveler", "Gore Rider", "Lidless Wall"]
+extra = []
+
+[bosses]
+enabled = false
+keep_ancient_statues = false
+
+[mercs]
+enabled = true
+revive_cost_fraction = 0.3
+
+[base_mf]
+enabled = true
+mode = "additive"
+magic_find = 200
+
+[perfect]
+enabled = false
+affix_tiers = "equal"
+unique = true
+set = true
+magic_rare = false
+superior = true
+runeword = true
+crafted = true
+auto_affixes = true
+property_groups = true
+
+[item_level]
+enabled = true
+weapons = true
+armor = true
+jewelry = true
+charms = true
+jewels = true
+
+[stash]
+enabled = true
+advanced_tabs = "merge"
+
+[cube]
+enabled = true

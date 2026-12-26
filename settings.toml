@@ -39,7 +39,7 @@ countess_bonus_rolls = 2
 enabled = true
 # mild | sp | generous | custom
 #   sp: keys 1 in 3 runs, statues 1 in 9, SoJ ~every 11 h, facet ~every 5 h
-preset = "sp"
+preset = "custom"
 
 # custom only (1 / 0 / false = vanilla):
 uber_keys_mult = 4          # Key of Terror / Hate / Destruction
@@ -49,7 +49,7 @@ sunder_even_types = true    # all six Sunder types equally likely
 essence_mult = 2            # Token of Absolution essences
 jewelry_mult = 2            # more rings/amulets/jewels/charms (gems and runes unchanged)
 jewelry_unique_mod = 504   # 0..1024: higher = jewelry more often unique (unique jewel 85+ = Rainbow Facet)
-jewelry_set_mod = 896       # 0..1024: same for set rings/amulets
+jewelry_set_mod = 504       # 0..1024: same for set rings/amulets
 chase_jewelry_rarity = true # SoJ, Bul-Kathos, Mara's, Highlord's... picked more often among uniques
 
 
@@ -64,10 +64,10 @@ chase_jewelry_rarity = true # SoJ, Bul-Kathos, Mara's, Highlord's... picked more
 enabled = true
 # mild | sp | generous | custom  (Hell lvl-85 farming, each listed unique about once every:)
 #   mild 60 h,  sp 25 h,  generous 10 h      (vanilla: ~230 to ~8,000 h each)
-preset = "custom"
-hours_per_item = 35   # custom only
+preset = "generous"
+hours_per_item = 26   # custom only
 # Change the list (names as in CHASE in tools/uniques.py):
-exclude = ["Magefist", "Snowclash", "Arreat's Face", "Jalal's Mane", "Frostburn"]          # e.g. ["Stormlash", "Alma Negra"]
+exclude = ["Magefist", "Snowclash", "Arreat's Face", "Jalal's Mane", "Frostburn", "Bartuc's Cut-Throat", "Herald of Zakarum", "The Oculus", "Skin of the Vipermagi", "Shaftstop", "Duriel's Shell", "Guardian Angel", "Windforce", "Eaglehorn", "The Reaper's Toll", "The Grandfather", "Homunculus", "Lycander's Flank", "Lycander's Aim", "Jade Talon", "Spirit Keeper", "String of Ears", "War Traveler", "Gore Rider", "Lidless Wall"]          # e.g. ["Stormlash", "Alma Negra"]
 extra = []            # any other unique by its uniqueitems.txt index, e.g. ["Giantskull"]
 
 
@@ -75,13 +75,13 @@ extra = []            # any other unique by its uniqueitems.txt index, e.g. ["Gi
 # Duriel, Mephisto, Diablo and Baal always drop as on the first (quest) kill.
 enabled = true
 # Keep the expansion's Ancient Statue (Uber Ancient summon material) drops at vanilla rates.
-keep_ancient_statues = true
+keep_ancient_statues = false
 
 
 [mercs]
 enabled = true
 # Mercenary revive price as a fraction of vanilla (0.2 = one fifth, 1.0 = vanilla).
-revive_cost_fraction = 0.5
+revive_cost_fraction = 0.4
 
 
 [base_mf]
@@ -94,7 +94,7 @@ revive_cost_fraction = 0.5
 # 100 alone -> uniques x1.7, sets x1.8, rares x1.85, magic x2.
 enabled = true
 mode = "additive"   # additive | table
-magic_find = 110
+magic_find = 130
 
 
 [perfect]
