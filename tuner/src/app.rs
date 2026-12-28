@@ -73,6 +73,7 @@ enum Action {
     ToggleFullscreen,
     OpenModFolder,
     Make(Stone, u32),
+    Downgrade(Stone),
     SwitchStash,
 }
 
@@ -93,6 +94,8 @@ enum Row {
     ProfileName,
     /// A rune or gem to make: how many are in the stash, how many can be made.
     Make { stone: Stone, have: u32, max: u32 },
+    /// A rune in the stash (`have` of them) that can become one of the next lower rune.
+    Downgrade { from: Stone, to: Stone, have: u32 },
     Action { action: Action, label: String, help: String },
     /// Everything on the Crafting tab, see craft_tab.rs.
     Craft(CRow),
@@ -317,6 +320,21 @@ impl TunerApp {
         self.stash_seen = None;
     }
 
+    fn downgrade(&mut self, from: Stone) {
+        let (Ok(st), Some(to)) = (&self.stash, from.downgrade()) else { return };
+        let backups = self.root.join(".tuner-backups").join("stash");
+        match upgrade::apply_downgrade(&st.file, &st.bytes, from, &backups) {
+            Ok(_) => self.toast(format!("Downgraded 1x {} to 1x {}", from.name(), to.name()), GOOD),
+            Err(e) => self.toast(e, BAD),
+        }
+        self.stash_seen = None;
+    }
+
+    /// Is the stack of this stone at the limit?
+    fn stack_full(&self, stone: Stone) -> bool {
+        self.stash.as_ref().is_ok_and(|st| st.stock.get(&stone).is_some_and(|n| *n >= upgrade::MAX_STACK))
+    }
+
     /// The game's own icon for an item code, if it was extracted to reference/.
     fn icon(&mut self, ctx: &egui::Context, code: &str) -> Option<egui::TextureHandle> {
         if let Some(t) = self.icons.get(code) {
@@ -438,6 +456,14 @@ impl TunerApp {
                     if sh.other {
                         let to = if self.hardcore { "softcore" } else { "hardcore" };
                         r.push(Row::act(Action::SwitchStash, format!("Switch to the {to} stash"), "Each mode has its own shared stash."));
+                    }
+                    // highest first, like the lists above
+                    let down: Vec<_> = sh.stock.iter().rev().filter_map(|(s, n)| Some((*s, s.downgrade()?, *n))).collect();
+                    if !down.is_empty() {
+                        r.push(Row::Header("Downgrade a rune (1 becomes 1 of the next lower)".into()));
+                    }
+                    for (from, to, have) in down {
+                        r.push(Row::Downgrade { from, to, have });
                     }
                 }
             },
@@ -839,6 +865,11 @@ impl TunerApp {
                     self.make(stone, n);
                 }
             }
+            Action::Downgrade(from) => {
+                if self.confirm_or(&a, "Press A again to downgrade") {
+                    self.downgrade(from);
+                }
+            }
             Action::SwitchStash => {
                 self.hardcore = !self.hardcore;
                 self.stash_seen = None;
@@ -935,6 +966,11 @@ impl TunerApp {
                 };
                 self.make_n = Some((*stone, to.clamp(1, (*max).max(1) as i64) as u32));
             }
+            Row::Downgrade { from, to, .. } => {
+                if a == Act::Accept && !self.stack_full(*to) {
+                    self.do_action(Action::Downgrade(*from), ctx);
+                }
+            }
             Row::Action { action, .. } => match a {
                 Act::Accept => self.do_action(action.clone(), ctx),
                 Act::Delete => {
@@ -1027,6 +1063,13 @@ impl TunerApp {
                     let parts = recipe_parts(*stone);
                     format!("1x {} takes {}. You don't have enough yet, even counting lower runes and gems.", stone.name(), upgrade::list(&parts))
                 }
+            }
+            Row::Downgrade { to, .. } if self.stack_full(*to) => {
+                format!("The {} stack is full ({}).", to.name(), upgrade::MAX_STACK)
+            }
+            Row::Downgrade { from, to, .. } => {
+                let (from, to) = (from.name(), to.name());
+                format!("Turn 1x {from} into 1x {to}. You lose the difference: making {from} again costs the full recipe. A: downgrade.")
             }
             Row::Action { help, .. } => help.clone(),
             Row::Craft(c) => self.craft_help(c),
@@ -1154,6 +1197,28 @@ impl TunerApp {
                 } else if can {
                     numeric = *max > 1;
                     draw_value(&p, right, &format!("make {n} of {max}"), ACCENT, focused && numeric, 0.0);
+                }
+            }
+            Row::Downgrade { from, to, have } => {
+                let full = self.stack_full(*to);
+                let mut x = left.x - 6.0;
+                if let Some(t) = self.icon(&ctx, &from.code()) {
+                    draw_icon(&p, &t, egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 22.0), Vec2::splat(44.0)));
+                    x += 54.0;
+                }
+                p.text(egui::pos2(x, left.y), Align2::LEFT_CENTER, from.name(), font.clone(), if full { DIM } else { label_col });
+                p.text(egui::pos2(left.x + 235.0, left.y), Align2::LEFT_CENTER, format!("have {have}"), FontId::proportional(17.0), DIM);
+                triangle(&p, egui::pos2(left.x + 330.0, left.y), 6.0, true, DIM);
+                self.draw_stone(&p, left.x + 350.0, left.y, *to, "×1", if full { DIM } else { TEXT });
+                let asking = self.confirm.as_ref().is_some_and(|(a, _, t)| {
+                    *a == Action::Downgrade(*from) && t.elapsed() < Duration::from_secs(5)
+                });
+                if full {
+                    p.text(right, Align2::RIGHT_CENTER, format!("{} stack is full", to.name()), FontId::proportional(17.0), DIM);
+                } else if asking {
+                    p.text(right, Align2::RIGHT_CENTER, "Press A again to downgrade", FontId::proportional(17.0), WARN);
+                } else {
+                    draw_value(&p, right, &format!("to {}", to.name()), ACCENT, false, 0.0);
                 }
             }
             Row::Action { label, action, .. } => {

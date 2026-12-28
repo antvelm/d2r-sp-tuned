@@ -13,7 +13,7 @@ Ready-built in the repo: [`bin/sptuned-tuner`](../bin/) (Linux / Steam Deck) and
 |---|---|
 | Overview | Every part on/off and its preset at a glance, plus warnings (game folder missing, vanilla tables missing, mod older than the game, bigger stash/cube on shared saves). |
 | Runes / Loot / Uniques / Items (perfect rolls, item level, stash, cube) / Bosses · Mercs · MF | Every setting. Changing a "custom only" value switches that part to `custom`, starting from the preset's numbers. |
-| Upgrade | Turn lower runes and gems from the shared stash into the one you want, without the cube. See [Rune upgrades](#rune-upgrades). |
+| Upgrade | Turn lower runes and gems from the shared stash into the one you want, without the cube, or downgrade a rune one step. See [Rune upgrades](#rune-upgrades). |
 | Crafting | Look up Horadric Cube recipes: ingredients, item level, fixed stats and every random stat a craft can get, with its chance. See [Crafting](#crafting). |
 | Uniques | Toggle each of the 63 chase uniques in or out (writes `uniques.exclude`). |
 | Presets | One press sets the whole mod: SP (recommended), Mild, Generous, QoL only, Mod off. Save your current setup as a named profile (`profiles/<name>.toml`), load or delete it later. Profiles hold the parts only, not the game folder, so they work on PC and Deck alike. |
@@ -26,9 +26,11 @@ Every save keeps the previous `settings.toml` in `.tuner-backups/` (last 5). At 
 
 The Upgrade tab works on the stacked runes and gems in the shared stash. Pick a rune: the row shows everything it costs, including the steps in between (Lum from Io from Hel...) and gems combined 3 to 1 when a better one is needed. Left/right sets how many, A twice makes it. The costs are the vanilla Horadric Cube recipes.
 
+The list at the bottom of the tab goes the other way: 1 rune becomes 1 of the next lower rune (1 Zod gives 1 Cham), one at a time, A twice to do it. You lose the difference, and no gem comes back. El and gems can't be downgraded.
+
 - **Close D2R first**, on every machine if your saves sync between them. The tuner refuses while the game runs on the same machine.
 - Only the shared stash page with the stacked runes and gems is changed. Runes in normal tabs and on characters are not used.
-- Every upgrade first copies the stash to `.tuner-backups/stash/` (last 20). To go back, close D2R and copy the file you want over the one in the save folder, without the number in its name.
+- Every upgrade or downgrade first copies the stash to `.tuner-backups/stash/` (last 20). To go back, close D2R and copy the file you want over the one in the save folder, without the number in its name.
 - A stash file the tuner can't read and write back byte for byte is left alone.
 
 The icons are the game's own and are not in this repo. Extract them once from your install (without them the tab shows names):

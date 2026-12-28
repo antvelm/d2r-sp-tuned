@@ -88,6 +88,14 @@ impl Stone {
         }
     }
 
+    /// What one of these turns into when it is downgraded: the next lower rune. Not for El and gems.
+    pub fn downgrade(self) -> Option<Stone> {
+        match self {
+            Stone::Rune(i) if i > 0 => Some(Stone::Rune(i - 1)),
+            _ => None,
+        }
+    }
+
     /// Highest first: every rune, then every gem that can be made.
     pub fn targets() -> (Vec<Stone>, Vec<Stone>) {
         let runes = (1..33).rev().map(Stone::Rune).collect();
@@ -214,12 +222,24 @@ pub fn read_counts(bytes: &[u8]) -> Result<BTreeMap<String, u32>, String> {
     Ok(out)
 }
 
-/// The stash file with `n` of `target` made from the parts in it. Everything else stays as it was.
+/// The stash file with `n` of `target` made from the parts in it.
 fn upgraded(bytes: &[u8], target: Stone, n: u32) -> Result<(Vec<u8>, Plan), String> {
+    made(bytes, target, n, |stock| plan(stock, target, n))
+}
+
+/// The stash file with one `from` turned into one of the next lower rune.
+fn downgraded(bytes: &[u8], from: Stone) -> Result<(Vec<u8>, Plan), String> {
+    let to = from.downgrade().ok_or_else(|| format!("{} can't be downgraded", from.name()))?;
+    made(bytes, to, 1, |stock| Plan { uses: vec![(from, 1)], short: !stock.contains_key(&from), steps: 0 })
+}
+
+/// The stash file with `n` of `target` added and what the plan uses taken out. Everything else
+/// stays as it was.
+fn made(bytes: &[u8], target: Stone, n: u32, plan: impl FnOnce(&Stock) -> Plan) -> Result<(Vec<u8>, Plan), String> {
     let before = parse(bytes)?;
     let ti = stack_tab(&before)?;
     let mut goal = count(&before.0[ti].items);
-    let p = plan(&goal, target, n);
+    let p = plan(&goal);
     if n == 0 || p.short {
         return Err(format!("not enough runes or gems for {n}x {}", target.name()));
     }
@@ -277,6 +297,22 @@ fn upgraded(bytes: &[u8], target: Stone, n: u32) -> Result<(Vec<u8>, Plan), Stri
 
 /// Makes `n` of `target` in the stash file. `seen` is the file as the user saw it.
 pub fn apply(file: &Path, seen: &[u8], target: Stone, n: u32, backups: &Path) -> Result<Plan, String> {
+    write_edit(file, seen, backups, |bytes| upgraded(bytes, target, n))
+}
+
+/// Turns one `from` in the stash file into one of the next lower rune. `seen` as in `apply`.
+pub fn apply_downgrade(file: &Path, seen: &[u8], from: Stone, backups: &Path) -> Result<Plan, String> {
+    write_edit(file, seen, backups, |bytes| downgraded(bytes, from))
+}
+
+/// Replaces the stash file with its edited version: only with D2R closed, only if the file is
+/// still what the user saw, and after a backup.
+fn write_edit(
+    file: &Path,
+    seen: &[u8],
+    backups: &Path,
+    edit: impl FnOnce(&[u8]) -> Result<(Vec<u8>, Plan), String>,
+) -> Result<Plan, String> {
     if d2r_running()? {
         return Err("D2R is running. Close the game first, or it overwrites the change.".into());
     }
@@ -284,7 +320,7 @@ pub fn apply(file: &Path, seen: &[u8], target: Stone, n: u32, backups: &Path) ->
     if bytes != seen {
         return Err("the shared stash just changed. Check the numbers and try again.".into());
     }
-    let (out, p) = upgraded(&bytes, target, n)?;
+    let (out, p) = edit(&bytes)?;
     backup(file, &bytes, backups).map_err(|e| format!("backup failed, nothing was changed: {e}"))?;
     // Write next to it, then swap in one step, so a crash can't leave half a file.
     let tmp = file.with_extension("d2i.sptuned-tmp");
@@ -466,7 +502,35 @@ mod tests {
         assert!(read_stock(&tail).is_err());
     }
 
-    /// Every craft possible on a real stash: `SPTUNED_TEST_STASH=<copy of a .d2i> cargo test real_stash`.
+    #[test]
+    fn downgrade_moves_one_rune_down() {
+        // the last Zod becomes a new Cham stack, gems and keys stay
+        let f = stash(&[("r33", 1), ("pk1", 4), ("glg", 2)]);
+        let (out, p) = downgraded(&f, s("r33")).unwrap();
+        assert_eq!(p.uses, vec![(s("r33"), 1)]);
+        assert_eq!(read_stock(&out).unwrap(), stock(&[("r32", 1), ("glg", 2)]));
+        assert_eq!(read_counts(&out).unwrap()["pk1"], 4);
+        let cham = parse(&out).unwrap().0[1].items.iter().find(|i| i.code_string() == "r32").cloned().unwrap();
+        assert_eq!((cham.position.inv_x, cham.position.inv_y), (1, 0));
+        // adding to a stack that is already there
+        let f = stash(&[("r32", 5), ("r33", 3)]);
+        let (out, _) = downgraded(&f, s("r33")).unwrap();
+        assert_eq!(read_stock(&out).unwrap(), stock(&[("r32", 6), ("r33", 2)]));
+    }
+
+    #[test]
+    fn downgrade_refuses_what_it_should() {
+        let f = stash(&[("r01", 5), ("r32", 99), ("r33", 1), ("gpv", 3)]);
+        assert!(downgraded(&f, s("r20")).is_err()); // none there
+        assert!(downgraded(&f, s("r01")).is_err()); // nothing below El
+        assert!(downgraded(&f, s("r33")).is_err()); // the Cham stack is full
+        assert!(downgraded(&f, s("gpv")).is_err()); // gems
+        assert_eq!(s("r02").downgrade(), Some(s("r01")));
+        assert_eq!(s("r01").downgrade(), None);
+        assert_eq!(s("gpv").downgrade(), None);
+    }
+
+    /// Every craft and downgrade possible on a real stash: `SPTUNED_TEST_STASH=<copy of a .d2i> cargo test real_stash`.
     #[test]
     fn real_stash() {
         let Ok(f) = std::env::var("SPTUNED_TEST_STASH") else { return };
@@ -479,6 +543,19 @@ mod tests {
                 upgraded(&bytes, t, n).unwrap();
             }
             println!("{:<18} have {:>2}  can make {max}", t.name(), st.get(&t).copied().unwrap_or(0));
+        }
+        for (from, have) in &st {
+            let Some(to) = from.downgrade() else { continue };
+            let to_have = st.get(&to).copied().unwrap_or(0);
+            let res = downgraded(&bytes, *from);
+            if to_have >= MAX_STACK {
+                assert!(res.is_err());
+                continue;
+            }
+            let after = read_stock(&res.unwrap().0).unwrap();
+            assert_eq!(after.get(from).copied().unwrap_or(0), have - 1);
+            assert_eq!(after[&to], to_have + 1);
+            println!("{:<18} have {have:>2}  downgrades to {}", from.name(), to.name());
         }
     }
 
@@ -498,6 +575,15 @@ mod tests {
             let b: Vec<_> = std::fs::read_dir(dir.join("b")).unwrap().flatten().collect();
             assert_eq!(b.len(), 1);
             assert_eq!(std::fs::read(b[0].path()).unwrap(), old);
+            // a downgrade goes the same guarded way
+            let now = std::fs::read(&file).unwrap();
+            assert!(apply_downgrade(&file, &old, s("r02"), &dir.join("d")).is_err());
+            assert_eq!(std::fs::read(&file).unwrap(), now);
+            apply_downgrade(&file, &now, s("r02"), &dir.join("d")).unwrap();
+            assert_eq!(read_stock(&std::fs::read(&file).unwrap()).unwrap(), stock(&[("r01", 4), ("r02", 1)]));
+            let b: Vec<_> = std::fs::read_dir(dir.join("d")).unwrap().flatten().collect();
+            assert_eq!(b.len(), 1);
+            assert_eq!(std::fs::read(b[0].path()).unwrap(), now);
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
